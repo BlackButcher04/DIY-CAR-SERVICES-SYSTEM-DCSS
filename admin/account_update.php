@@ -1,0 +1,49 @@
+<?php
+    session_start();
+    if(empty($_SESSION))
+    {
+        die ("<script>alert('Invalid Access. Please login.'); 
+        window.location.href = '../logout.php';
+        </script>");
+    }
+    include("../connection.php");
+    
+    # menyemak kewujudan data POST
+    if(isset($_POST['update']) && $_SERVER["REQUEST_METHOD"] == "POST")
+    {
+        # grab dataPOST
+        $id      =  mysqli_real_escape_string($conn,$_SESSION['adminID']);
+        $fname   =  mysqli_real_escape_string($conn,$_POST['fname']);
+        $lname   =  mysqli_real_escape_string($conn,$_POST['lname']);
+        $email   =  mysqli_real_escape_string($conn,$_POST['email']);
+        $phone   =  mysqli_real_escape_string($conn,$_POST['phone']);
+
+        # sql for update
+        $update_sql="UPDATE admin 
+                    SET     fname  = '$fname',
+                            lname  = '$lname',
+                            email  = '$email',
+                            phone  = '$phone'
+                    WHERE   adminID  = '$id'";
+
+        # verify the sql execution
+        if(mysqli_query($conn,$update_sql))
+        {
+            # info update successful
+            $_SESSION['message_ok'] = "Personal Information update Successfully.";
+            echo "<script>
+                    window.location.href = 'account_settings.php';
+                </script>";
+        }
+        else
+        {
+            # info update unsuccesful
+            $_SESSION['message_error'] = "Personal Information update Unuccessfully.";
+            die("Error:".mysqli_error($conn));
+            echo "<script>
+                    window.location.href = 'account_settings.php';
+                </script>";
+        }
+    }
+    mysqli_close($conn);
+?>

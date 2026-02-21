@@ -1,0 +1,105 @@
+<?php
+  // start session
+  session_start();
+  include("../connection.php");
+
+  if(!isset($_POST['book']))
+  {
+    echo "
+        <script>
+            alert('Invalid Access.');
+            window.location.href='../logout.php';
+        </script>
+        ";
+  }
+
+  $customize_sql = "SELECT * FROM customize";
+  $customize_execute = mysqli_query($conn, $customize_sql);
+  $customize = mysqli_fetch_array($customize_execute);
+
+  $vehicle_sql = "SELECT * FROM car where carID = '".$_SESSION['car_selected']."'";
+  $vehicle_execute = mysqli_query($conn, $vehicle_sql);
+  $vehicle = mysqli_fetch_array($vehicle_execute);
+
+  $service_sql = "SELECT * FROM services where servicesID = '".$_SESSION['service_selected']."'";
+  $service_execute = mysqli_query($conn, $service_sql);
+  $service = mysqli_fetch_array($service_execute);
+
+  $deposit          = $service['deposit'] * 100;
+
+  $customer_name    = mysqli_real_escape_string($conn, $_POST['name']);
+  $customer_email   = mysqli_real_escape_string($conn, $_POST['email']);
+  $customer_phone   = mysqli_real_escape_string($conn, $_POST['phone']);
+  
+  $service_selected = $_SESSION['service_selected'];
+  $car_selected     = $_SESSION['car_selected'];
+  $date_selected    = $_SESSION['date_selected'];
+  $time_selected    = $_SESSION['time_selected'];
+  $customerID       = $_SESSION['customerID'];
+  $pay_amount       = $service['deposit'];
+  $status           = "Book Unsuccessful (Unpaid)"; // Initial Status is Book Unsuccessful(Unpaid), If transaction succeed, status wiil change to Book Successful at 'current-booking-record.php' by refer to toyyibPay Link code (1-success / 0- Unsuccessful).
+
+  $some_data = array(
+    'userSecretKey'=>$customize['secret_key'],  // Sandbox secret key
+    'categoryCode'=>$customize['category_code'],  // Sandbox category code
+    'billName'=>'Deposit Payment ',
+    'billDescription'=>'Deposit payment for Service '.$service['service_name'],
+    'billPriceSetting'=>1,
+    'billPayorInfo'=>1,
+    'billAmount'=>$deposit,
+    'billReturnUrl'=>'http://dcarss.com/customer/current-booking-record.php',
+    'billCallbackUrl'=>'booking.php',
+    'billExternalReferenceNo' => 'AFR341DFI',
+    'billTo'=>$customer_name,
+    'billEmail'=>$customer_email,
+    'billPhone'=>$customer_phone,
+    'billSplitPayment'=>0,
+    'billSplitPaymentArgs'=>'',
+    'billPaymentChannel'=>'0',
+    'billContentEmail'=>'Thank you for choosing our service!',
+    'billChargeToCustomer'=>1,
+    'billExpiryDate'=>'',
+    'billExpiryDays'=>3
+  );  
+
+  $curl = curl_init();
+  curl_setopt($curl, CURLOPT_POST, 1);
+  curl_setopt($curl, CURLOPT_URL, 'https://dev.toyyibpay.com/index.php/api/createBill');  // Sandbox API URL
+  curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+  curl_setopt($curl, CURLOPT_POSTFIELDS, $some_data);
+
+  $result = curl_exec($curl);
+  $info = curl_getinfo($curl);  
+  curl_close($curl);
+
+  // Decode the result into an associative array
+  $obj = json_decode($result, true);
+
+  // Check if there is a valid response and get the bill code
+  if(isset($obj[0]['BillCode'])){
+    $billCode = $obj[0]['BillCode'];
+
+    $booking_sql = "INSERT INTO booking (carID, servicesID, bill_num, pay_amount, booking_date, booking_time, status, customerID) VALUES (?,?,?,?,?,?,?,?)";
+    $stmt = mysqli_prepare($conn, $booking_sql);
+    // Proceed with booking
+    if ($stmt) {
+        mysqli_stmt_bind_param($stmt, "ssssssss", $car_selected, $service_selected, $billCode, $pay_amount, $date_selected, $time_selected, $status, $customerID);
+        if (mysqli_stmt_execute($stmt)) {
+          // Redirect to ToyyibPay with the generated bill code
+          echo "<script>window.location.href='https://dev.toyyibpay.com/$billCode';</script>";
+        } else {
+            $_SESSION['message_error'] = "Database Error: " . mysqli_stmt_error($stmt);
+        }
+        mysqli_stmt_close($stmt);
+    } else {
+        $_SESSION['message_error'] = "Prepare failed: " . mysqli_error($conn);
+    }
+    
+
+  } else {
+    // Handle errors (display error message or log)
+    echo "Error creating bill: " . print_r($obj, true);
+  }
+
+  mysqli_close($conn); 
+?>

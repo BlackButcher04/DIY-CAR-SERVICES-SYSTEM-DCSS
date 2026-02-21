@@ -1,0 +1,50 @@
+<?php
+    session_start();
+    include("../connection.php");
+
+    # menyemak kewujudan data POST
+    if(isset($_POST['update']) && $_SERVER["REQUEST_METHOD"] == "POST")
+    {
+        # grab dataPOST
+        $id      =  mysqli_real_escape_string($conn,$_SESSION['customerID']);
+        $fname   =  mysqli_real_escape_string($conn,$_POST['fname']);
+        $lname   =  mysqli_real_escape_string($conn,$_POST['lname']);
+        $email   =  mysqli_real_escape_string($conn,$_POST['email']);
+        $phone   =  mysqli_real_escape_string($conn,$_POST['phone']);
+
+        # sql for update
+        $update_sql="UPDATE customer 
+                    SET     fname  = '$fname',
+                            lname  = '$lname',
+                            email  = '$email',
+                            phone  = '$phone'
+                    WHERE   customerID  = '$id'";
+
+        # verify the sql execution
+        if(mysqli_query($conn,$update_sql))
+        {
+            # Service update successful
+            $_SESSION['message_ok'] = "Personal Information update Successfully.";
+            echo "<script>
+                    window.location.href = 'account_settings.php';
+                </script>";
+        }
+        else
+        {
+            # Service update unsuccesful
+            $_SESSION['message_error'] = "Personal Information update Unuccessfully.";
+            die("Error:".mysqli_error($conn));
+            echo "<script>
+                    window.location.href = 'account_settings.php';
+                </script>";
+        }
+    } else {
+        echo "
+            <script>
+                alert('Invalid Access.');
+                window.location.href='../logout.php';
+            </script>
+            ";
+    }
+    mysqli_close($conn);
+?>
