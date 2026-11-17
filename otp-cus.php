@@ -28,20 +28,23 @@ if (!dcss_login_allowed()) {
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
 
-// Three budgets, all must allow. The IP one bounds a single source; the
-// address one bounds flooding of one inbox across many sources, but it only
-// suppresses the send — an attacker spending it cannot deny the owner, because
-// the owner still gets the identical reply and their own per-pair budget.
+// Two independent limits, neither of which can deny the owner:
+//
+//   ip   bounds how many requests one host may make
+//   pair bounds how many sends one (address, caller) may trigger
+//
+// The address-wide cap is handled by not resending while a live code exists
+// (see dcss_otp_live below): that caps one inbox at one message per code
+// window, and whoever is asking while a code is live can already use it, so
+// nothing is denied. Gating a resend on a shared address counter is what let a
+// stranger suppress the owner's email.
 if (!dcss_rate_limit($conn, 'otp:cus:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword.php';</script>");
 }
 
-$okEmail = $email !== false
-    && dcss_rate_limit($conn, 'otp:cus:email:' . $email, 5, 900, 900);
-$okPair  = $email !== false
+$maySend = $email !== false
     && dcss_rate_limit($conn, 'otp:cus:email:' . $email . ':ip:' . dcss_client_ip(), 3, 900, 900);
-$maySend = $okEmail && $okPair;
 
 // Count the attempt before responding, successful or not.
 dcss_login_failed();
@@ -52,7 +55,9 @@ if ($maySend) {
     mysqli_stmt_execute($stmt);
     $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
-    if ($exists) {
+    // One message per live code: a resend would only duplicate the same inbox
+    // volume, and the requester can already use the code they hold.
+    if ($exists && !dcss_otp_live($conn, 'customer', $email)) {
         $otp = dcss_issue_otp($conn, 'customer', $email);
         if ($otp !== null) {
             dcss_send_otp_email($conn, $email, $otp, 'Your password reset code');

@@ -90,5 +90,24 @@ check('allowed again once the cooldown lapses', dcss_rate_limit($conn, $b2, 3, 9
 
 mysqli_query($conn, "DELETE FROM otp_throttle WHERE bucket = '$b2'");
 
+echo "\nOne message per live code\n";
+
+// A live code suppresses resends, capping inbox volume without denying anyone:
+// whoever asks during that window can already use the code they hold.
+$email2 = 'user123@gmail.com';
+mysqli_query($conn, "UPDATE customer SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email2'");
+
+check('no live code before issuing', !dcss_otp_live($conn, 'customer', $email2));
+$code2 = dcss_issue_otp($conn, 'customer', $email2);
+check('a live code after issuing', dcss_otp_live($conn, 'customer', $email2));
+check('the live code still verifies', dcss_consume_otp($conn, 'customer', $email2, $code2));
+check('no live code once consumed', !dcss_otp_live($conn, 'customer', $email2));
+
+$code2 = dcss_issue_otp($conn, 'customer', $email2);
+mysqli_query($conn, "UPDATE customer SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email2'");
+check('an expired code no longer counts as live', !dcss_otp_live($conn, 'customer', $email2));
+
+mysqli_query($conn, "UPDATE customer SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email2'");
+
 echo "\n" . ($failures === 0 ? "All checks passed.\n" : "$failures check(s) failed.\n");
 exit($failures === 0 ? 0 : 1);

@@ -28,20 +28,21 @@ if (!dcss_login_allowed()) {
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
 
-// Three budgets, all must allow. The IP one bounds a single source; the
-// address one bounds flooding of one inbox across many sources, but it only
-// suppresses the send — an attacker spending it cannot deny the owner, because
-// the owner still gets the identical reply and their own per-pair budget.
+// Two independent limits, neither of which can deny the owner:
+//
+//   ip   bounds how many requests one host may make
+//   pair bounds how many sends one (address, caller) may trigger
+//
+// The address-wide cap is handled by not resending while a live code exists
+// (see dcss_otp_live below). Gating a resend on a shared address counter is
+// what let a stranger suppress the owner's email.
 if (!dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword-admin.php';</script>");
 }
 
-$okEmail = $email !== false
-    && dcss_rate_limit($conn, 'otp:adm:email:' . $email, 5, 900, 900);
-$okPair  = $email !== false
+$maySend = $email !== false
     && dcss_rate_limit($conn, 'otp:adm:email:' . $email . ':ip:' . dcss_client_ip(), 3, 900, 900);
-$maySend = $okEmail && $okPair;
 
 dcss_login_failed();
 
@@ -51,7 +52,8 @@ if ($maySend) {
     mysqli_stmt_execute($stmt);
     $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
-    if ($exists) {
+    // One message per live code, so an inbox cannot be flooded.
+    if ($exists && !dcss_otp_live($conn, 'admin', $email)) {
         $otp = dcss_issue_otp($conn, 'admin', $email);
         if ($otp !== null) {
             dcss_send_otp_email($conn, $email, $otp, 'Your admin password reset code');

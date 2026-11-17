@@ -32,13 +32,12 @@ if (isset($_POST['email'])) {
     // Validate the email format
     if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
-        // Two budgets plus the session throttle, all must allow:
-        //   - IP-wide, so one host cannot spray many accounts
-        //   - per (address, IP), so guesses at one account cannot lock out
-        //     other admins sharing an egress
+        // Hard block before the credential check: per (address, IP) plus the
+        // session throttle. An IP-wide budget here would let unauthenticated
+        // retries against one account lock every admin on an egress, so it is
+        // applied after the password is known good (below).
         $grind = 'otp:signin:fail:' . dcss_client_ip() . ':' . $email;
         if (!dcss_login_allowed()
-            || !dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 30, 900, 900)
             || !dcss_rate_limit($conn, $grind, 10, 900, 900)) {
             die("<script>alert('Too many attempts. Try again in 15 minutes.');
             window.location.href='login-admin.php';</script>");
@@ -57,16 +56,28 @@ if (isset($_POST['email'])) {
             window.location.href='login-admin.php';</script>");
         }
 
-            // Bounded per address too, so one account cannot be OTP-bombed.
-            if (!dcss_rate_limit($conn, 'otp:signin:email:' . $email, 3, 900, 900)) {
-                die("<script>alert('Too many codes requested. Try again in 15 minutes.');
-                window.location.href='login-admin.php';</script>");
+        // From here the password is known good, so the caller is past the
+        // credential boundary. These budgets bound inbox volume and egress
+        // abuse without letting anonymous retries lock anyone out.
+        if (!dcss_rate_limit($conn, 'otp:signin:email:' . $email, 3, 900, 900)
+            || !dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 30, 900, 900)) {
+            die("<script>alert('Too many codes requested. Try again in 15 minutes.');
+            window.location.href='login-admin.php';</script>");
+        }
+
+            // Random, single-use, 10 minutes — see assets/otp.php. Skipped when
+            // a live code already exists, so signing in repeatedly cannot flood
+            // the inbox; the code already sent still works.
+            $otp = dcss_otp_live($conn, 'admin', $email)
+                ? null
+                : dcss_issue_otp($conn, 'admin', $email);
+
+            if ($otp === null) {
+                // A live code is in force: go straight to the entry form.
+                $_SESSION['admin_otp_email'] = $email;
+                echo "<script>window.location.href = 'receive-otp-admin-auth.php';</script>";
+                exit;
             }
-
-            // Random, single-use, 10 minutes — see assets/otp.php.
-            $otp = dcss_issue_otp($conn, 'admin', $email);
-
-            if ($otp !== null) {
                 
                 // Carry the verified address in the session, never in the URL.
                 $_SESSION['admin_otp_email'] = $email;
@@ -111,12 +122,6 @@ if (isset($_POST['email'])) {
                             window.location.href='login.php';
                         </script>");
                 } */
-            } else {
-                die("<script>
-                            alert('Failed to store OTP. Please try again.');
-                            window.location.href='login.php';
-                        </script>");
-            }
     } else {
         die("<script>
                 alert('Invalid email format.');

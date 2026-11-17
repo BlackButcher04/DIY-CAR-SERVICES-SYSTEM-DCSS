@@ -3,6 +3,32 @@
  * Writes an OTP for an email and stamps its 10-minute expiry.
  * Shared by the three OTP issuing endpoints.
  */
+/**
+ * True when the address already holds a code that has not expired.
+ *
+ * Used to decide whether a resend is worth sending. It is the address-wide
+ * limit, and it is self-limiting: it caps one inbox at one message per code
+ * window without ever blocking delivery, because whoever asks while a code is
+ * live can already use that code.
+ */
+function dcss_otp_live(mysqli $conn, string $table, string $email): bool
+{
+    if (!in_array($table, ['admin', 'customer'], true)) {
+        return false;
+    }
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT (otp IS NOT NULL AND otp_expires_at IS NOT NULL AND otp_expires_at > NOW()) AS live
+           FROM {$table} WHERE email = ? LIMIT 1"
+    );
+    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    return $row !== null && (int) $row['live'] === 1;
+}
+
 function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeconds = 600): ?string
 {
     if (!in_array($table, ['admin', 'customer'], true)) {
