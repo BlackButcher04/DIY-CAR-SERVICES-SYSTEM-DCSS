@@ -31,10 +31,12 @@
 </head>
 <body class="site" style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
 
+<a class="skip-link" href="#services">Skip to content</a>
+
 <header class="site-nav">
     <div class="inner">
         <a class="brand" href="index.php">
-            <img src="<?= htmlspecialchars($logo) ?>" alt="">
+            <img src="<?= htmlspecialchars($logo) ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <span><?= htmlspecialchars($customize['webtitle']) ?></span>
         </a>
         <nav class="links">
@@ -177,7 +179,7 @@
 <footer class="site-foot">
     <div class="inner">
         <div class="row">
-            <img src="<?= htmlspecialchars($logo) ?>" alt="" style="width:30px;height:30px;border-radius:8px;object-fit:contain">
+            <img src="<?= htmlspecialchars($logo) ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>" style="width:30px;height:30px;border-radius:8px;object-fit:contain">
             <span>© <?= date('Y') ?> <?= htmlspecialchars($customize['webtitle']) ?></span>
         </div>
         <div class="row">

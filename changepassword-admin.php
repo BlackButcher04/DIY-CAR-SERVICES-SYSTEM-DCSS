@@ -17,7 +17,9 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     $result = mysqli_stmt_get_result($stmt);
 
     if (mysqli_num_rows($result) > 0) {
-        // OTP consumed: clear it on the admin record.
+        // OTP consumed: clear it on the admin record, and bind the verified
+        // identity to the session so the reset form cannot name another account.
+        $_SESSION['admin_reset_email'] = $email;
         $stmt2 = mysqli_prepare($conn, "UPDATE admin SET otp = NULL WHERE email = ?");
         mysqli_stmt_bind_param($stmt2, "s", $email);
 
@@ -48,7 +50,7 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
                 <p>Choose a strong password for the workshop console.</p>
             </div>
             <form action="updatepassword-admin.php" method="post">
-                <input type="hidden" name="email" value="<?= htmlspecialchars($email) ?>">
+                <?= dcss_csrf_field() ?>
                 <div class="field">
                     <label for="new_password">New password</label>
                     <input type="password" name="new_password" id="new_password" placeholder="Min. 8 characters" autocomplete="new-password" required>

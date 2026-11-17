@@ -18,18 +18,31 @@ function dcss_brand(?string $w3): string
 
 function dcss_status_class(?string $status): string
 {
+    // Known statuses, matched exactly. The old keyword scan mapped unrelated
+    // strings into a tone by accident ("unpaid" matched "paid" first, etc).
+    $map = [
+        'Book Successful'         => 'badge-warn',
+        'Pending Service'         => 'badge-warn',
+        'In Progress Service'     => 'badge-info',
+        'Available for Pickup'    => 'badge-ok',
+        'Book Unsuccessful (Unpaid)' => 'badge-bad',
+    ];
+    if (isset($map[$status])) {
+        return $map[$status];
+    }
+    // Unknown status: fall back to keywords so a new value still gets a tone.
     $s = strtolower((string) $status);
-    if (str_contains($s, 'success') || str_contains($s, 'complete') || str_contains($s, 'done') || str_contains($s, 'pickup')) {
-        return 'badge-ok';
+    if (str_contains($s, 'unsuccess') || str_contains($s, 'cancel') || str_contains($s, 'fail') || str_contains($s, 'unpaid')) {
+        return 'badge-bad';
     }
     if (str_contains($s, 'progress')) {
         return 'badge-info';
     }
+    if (str_contains($s, 'success') || str_contains($s, 'complete') || str_contains($s, 'done') || str_contains($s, 'pickup')) {
+        return 'badge-ok';
+    }
     if (str_contains($s, 'pending') || str_contains($s, 'booked') || str_contains($s, 'paid')) {
         return 'badge-warn';
-    }
-    if (str_contains($s, 'unsuccess') || str_contains($s, 'cancel') || str_contains($s, 'fail') || str_contains($s, 'unpaid')) {
-        return 'badge-bad';
     }
     return '';
 }

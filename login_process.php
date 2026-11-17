@@ -1,7 +1,7 @@
 <?php
 // Process of login for customer.
-// session start
-session_start();
+require_once __DIR__ . '/assets/security.php';
+dcss_session_start();
 
 if (isset($_POST["login"])) {
     // Check for blank fields
@@ -37,14 +37,29 @@ $pass = $_POST['pass']; // Do not escape the password yet since we will compare 
 $login_query = "SELECT $field3, $field1, $field2, $key FROM $table WHERE $field1 = '$email' LIMIT 1";
 $login_execute = mysqli_query($conn, $login_query);
 
+if (!dcss_login_allowed()) {
+    die("<script>alert('Too many attempts. Try again in 15 minutes.');
+    window.history.back();</script>");
+}
+
 // Check if the user exists
 if (mysqli_num_rows($login_execute) == 1) {
     // Fetch user data
     $data = mysqli_fetch_array($login_execute);
     $hashed_password = $data[$field2]; // Get the hashed password from the database
 
-    // Verify the input password with the hashed password
-    if (password_verify($pass, $hashed_password)) {
+    // Verify the password. Rows seeded before hashing was introduced hold
+    // plaintext, so accept an exact match once and upgrade it immediately.
+    $legacy = $hashed_password === $pass;
+    if (password_verify($pass, $hashed_password) || $legacy) {
+        if ($legacy) {
+            $rehash = mysqli_prepare($conn, "UPDATE customer SET pass = ? WHERE customerID = ?");
+            $new_hash = password_hash($pass, PASSWORD_DEFAULT);
+            mysqli_stmt_bind_param($rehash, 'si', $new_hash, $data[$key]);
+            mysqli_stmt_execute($rehash);
+        }
+        dcss_login_reset();
+        dcss_session_regenerate();
         // Password is correct, create SESSION
         $_SESSION[$field3] = $data[$field3];
         $_SESSION[$field1] = $data[$field1];
@@ -55,6 +70,7 @@ if (mysqli_num_rows($login_execute) == 1) {
               </script>";
     } else {
         // Password is incorrect
+        dcss_login_failed();
         echo "<script>alert('Invalid password.');
         window.history.back();</script>";
     }

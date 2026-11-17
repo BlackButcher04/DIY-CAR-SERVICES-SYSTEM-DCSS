@@ -33,7 +33,7 @@
         </div>
         <blockquote>
             <h2>Almost there.</h2>
-            <p>Almost there.SUB</p>
+            <p>Confirm the code and choose a new password.</p>
         </blockquote>
         <div class="foot">
             <div><b>9–5</b>Open daily</div>

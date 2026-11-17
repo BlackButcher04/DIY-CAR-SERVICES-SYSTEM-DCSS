@@ -27,6 +27,7 @@
         <span class="pill">Service #<?= htmlspecialchars($service['servicesID']) ?></span>
     </div>
     <form action="services_update_process.php" method="POST" enctype="multipart/form-data" class="card-body stack">
+<?= dcss_csrf_field() ?>
         <input type="hidden" name="id" value="<?= htmlspecialchars($service['servicesID']) ?>">
         <div class="form-grid">
             <div class="field">

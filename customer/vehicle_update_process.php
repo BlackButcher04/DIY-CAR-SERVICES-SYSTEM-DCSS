@@ -1,6 +1,9 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
     include("../connection.php");
+
+  dcss_require_post("vehicle_list.php"); // POST + CSRF, or redirect back
 
 
     # rejected unless a customer is signed in and the vehicle belongs to them
@@ -23,21 +26,9 @@
 
         $image = $_FILES['vehicleimg'];
 
-        // Directory to upload the file
-        $target_dir = "../images/";
-        $target_file_image = '';
-        
-        # Check if an image is uploaded
-        if (!empty($image['name'])) {
-            $target_file_image = $target_dir . basename($image["name"]);
-            
-            # Move the uploaded file to the target directory
-            if (move_uploaded_file($image['tmp_name'], $target_file_image)) {
-                # File successfully uploaded
-            } else {
-                echo "<script>alert('Sorry, there was an error uploading the file.');</script>";
-            }
-        }
+        // Validated, whitelisted and randomly named — see assets/security.php.
+        // Returns null when no new image was chosen, which leaves the old one alone.
+        $target_file_image = dcss_save_upload($image) ?? '';
 
         # sql for update
         $data_update="UPDATE car 

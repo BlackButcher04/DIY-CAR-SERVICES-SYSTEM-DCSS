@@ -49,6 +49,7 @@
 
 <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px" class="booking-split">
     <form action="booking_summary.php" method="POST" class="card">
+<?= dcss_csrf_field() ?>
         <div class="card-head"><h2>Schedule</h2></div>
         <div class="card-body stack">
             <div class="field">

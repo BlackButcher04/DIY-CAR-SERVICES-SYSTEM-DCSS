@@ -11,6 +11,7 @@
 ?>
 
 <form action="operations_settings_save.php" method="POST" enctype="multipart/form-data">
+<?= dcss_csrf_field() ?>
     <div class="page-head">
         <div>
             <h1>Operations settings</h1>

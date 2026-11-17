@@ -1,37 +1,34 @@
 <?php
-    session_start();
-    include('../connection.php'); // Include the database connection
-    if(empty($_SESSION))
-    {
-        die ("<script>alert('Invalid Access. Please login.'); 
-        window.location.href = '../logout.php';
-        </script>");
-    }
+/**
+ * Deletes a service from the catalogue.
+ *
+ * POST only and CSRF-checked; requires a signed-in admin.
+ */
+require_once __DIR__ . '/../assets/security.php';
+dcss_session_start();
+include('../connection.php');
 
-    if (isset($_GET['id'])) {
-        $id = $_GET['id'];
+if (empty($_SESSION['adminID'])) {
+    die("<script>alert('Invalid Access. Please login.');window.location.href='../logout.php';</script>");
+}
+dcss_require_post('services_list.php');
 
-        // SQL query to delete the record
-        $booking_delete = "DELETE FROM booking WHERE servicesID = '$id'";
-        $sql_delete = "DELETE FROM services WHERE servicesID = '$id'";
+$id = (int) ($_POST['id'] ?? 0);
 
-        if (mysqli_query($conn, $sql_delete) && mysqli_query($conn, $booking_delete)) {
-            // Record successfully deleted
-            $_SESSION['message_ok'] = "Service delete successfully.";
-            echo "<script>
-            window.location.href = 'services_list.php';</script>";
-        } else {
-            echo "Error deleting record: " . mysqli_error($conn);
-            $_SESSION['message_error'] = "Service delete Unsuccessfully.";
-            echo "<script>
-            window.location.href = 'services_list.php';</script>";
-        }
+// Bookings reference the service, so clear them before the catalogue row.
+$del_bookings = mysqli_prepare($conn, "DELETE FROM booking WHERE servicesID = ?");
+mysqli_stmt_bind_param($del_bookings, "i", $id);
+mysqli_stmt_execute($del_bookings);
 
-        mysqli_close($conn); // Close the connection
-    } else {
+$del_service = mysqli_prepare($conn, "DELETE FROM services WHERE servicesID = ?");
+mysqli_stmt_bind_param($del_service, "i", $id);
+$ok = mysqli_stmt_execute($del_service);
+$affected = mysqli_stmt_affected_rows($del_service);
+mysqli_close($conn);
 
-        die ("<script>alert('Invalid Access. Please login.'); 
-        window.location.href = '../logout.php';
-        </script>");
-    }
-?>
+if ($ok && $affected === 1) {
+    $_SESSION['message_ok'] = "Service deleted.";
+} else {
+    $_SESSION['message_error'] = "Service not found.";
+}
+echo "<script>window.location.href = 'services_list.php';</script>";

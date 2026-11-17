@@ -31,6 +31,7 @@ $mileages = ['0 - 20,000','20,001 - 40,000','40,001 - 60,000','60,001 - 80,000',
 </div>
 
 <form action="vehicle_update_process.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
+<?= dcss_csrf_field() ?>
     <input type="hidden" name="id" value="<?= (int) $vehicle['carID'] ?>">
     <div class="form-grid">
         <div class="field">

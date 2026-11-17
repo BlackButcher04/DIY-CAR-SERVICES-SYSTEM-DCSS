@@ -126,6 +126,7 @@
                 <div class="list">
                     <?php mysqli_data_seek($vehicle_execute, 0); while ($vehicle = mysqli_fetch_assoc($vehicle_execute)): ?>
                         <form action="booking_type.php" method="post" class="list-row" style="gap:12px">
+<?= dcss_csrf_field() ?>
                             <img src="<?= htmlspecialchars($vehicle['image']) ?>" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:8px">
                             <div class="grow">
                                 <div class="title"><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model']) ?></div>

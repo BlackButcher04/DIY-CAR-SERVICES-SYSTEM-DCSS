@@ -1,103 +1,52 @@
 <?php
-    // Process of login for admin.
-    // session start
-    session_start();
+// Step 2 of admin sign-in: proves the one-time code mailed by send-otp-admin-auth.php.
+require_once __DIR__ . '/assets/security.php';
+dcss_session_start();
 
-    # Check the blank.
-    if(!empty($_POST['email']) and !empty($_POST['pass']))
-    {
-        if(!empty($_POST['otp'])){
-            # Defined the variable for create SESSION purpose.
-            $table       =   "admin";
-            $field1      =   "email";
-            $field2      =   "pass";
-            $field3      =   "status";
-            $field4      =   "lname";
-            $field5      =   "otp";
-            $location    =   "admin/dashboard_admin.php";
-            $key         =   "adminID";
-        }
+if (!dcss_login_allowed()) {
+    die("<script>alert('Too many attempts. Try again in 15 minutes.');
+    window.history.back();</script>");
+}
 
-        else {
-            die("<script>
-                    alert('Invalid OTP. Please try again later.');
-                    window.location.href='login.php';
-                </script>");
-        }
-        
-    } else {
-        die("<script>
-                alert('Email and password are required.');
-                window.location.href='login.php';
-            </script>");
-    }
+// The password was verified before the code was sent, so the address comes from
+// the session rather than the form and cannot be switched to another account.
+$email = $_SESSION['admin_otp_email'] ?? '';
+$otp   = $_POST['otp'] ?? '';
 
-    # Access file connection.php
-    include('connection.php');
+if ($email === '' || $otp === '') {
+    die("<script>alert('Start again from the admin sign-in page.');
+    window.location.href='login-admin.php';</script>");
+}
 
-    # Retrive data POST
-    $email    = $_POST['email'];
-    $pass     = $_POST['pass'];
-    $otp     = $_POST['otp'];
-    //$passkey  = $_POST['passkey'];
+include('connection.php');
 
-    # SQL code to retrieve the user.
-    $login_query   =   "SELECT* from $table
-    where
-            $field1        =      '$email'
-    AND     $field5        =      '$otp'
-    limit 1";
+$stmt = mysqli_prepare($conn, "SELECT * FROM admin WHERE email = ? AND otp = ? LIMIT 1");
+mysqli_stmt_bind_param($stmt, "ss", $email, $otp);
+mysqli_stmt_execute($stmt);
+$result = mysqli_stmt_get_result($stmt);
 
-    $login_execute  =   mysqli_query($conn,$login_query);
+if (mysqli_num_rows($result) !== 1) {
+    dcss_login_failed();
+    die("<script>alert('Login Unsuccessful. Please try again later.');
+    window.location.href='login-admin.php';</script>");
+}
 
-    # Check the User data authentication.
-    if(mysqli_num_rows($login_execute)==1)
-    {
-        # Login Successfully. Create SESSION.
-        $data                =    mysqli_fetch_array($login_execute);
-        $hashed_password = $data[$field2]; // Get the hashed password from the database
-        //$hashed_passkey  = $data[$field5];
+$admin = mysqli_fetch_array($result);
 
-        // Verify the input password with the hashed password
-        
-        if (password_verify($pass, $hashed_password)) {
-            $otp = "";
-            $stmt2 = mysqli_prepare($conn, "UPDATE customer SET otp = ?  WHERE email = ?");
-            mysqli_stmt_bind_param($stmt2, "ss", $otp, $email);
+// The code is single-use: clear it before the session is promoted.
+$clear = mysqli_prepare($conn, "UPDATE admin SET otp = NULL WHERE adminID = ?");
+mysqli_stmt_bind_param($clear, "i", $admin['adminID']);
+mysqli_stmt_execute($clear);
+mysqli_close($conn);
 
-            if (mysqli_stmt_execute($stmt2)) {
-                $_SESSION[$field4]   =    $data[$field4];
-                $_SESSION[$field3]   =    $data[$field3];
-                $_SESSION[$field1]   =    $data[$field1];
-                $_SESSION[$key]      =    $data[$key];
-                $_SESSION["message_ok"] = "Login Successfully! Welcome, ".$data[$field4];
+unset($_SESSION['admin_otp_email']);
+dcss_login_reset();
+dcss_session_regenerate();
 
-                echo"<script>
-                        window.location.href='$location';
-                    </script>";
-            } else {
-                die("<script>
-                        alert('Error reset OTP.". mysqli_error($conn)."');
-                        window.location.href='login.php';
-                    </script>");
-            } 
-        } else {
-            // Password is incorrect
-            echo "<script>alert('Invalid password.');
-            window.history.back();</script>";
-        }
+$_SESSION['adminID'] = $admin['adminID'];
+$_SESSION['email']   = $admin['email'];
+$_SESSION['status']  = $admin['status'];
+$_SESSION['lname']   = $admin['lname'];
+$_SESSION['message_ok'] = "Login Successfully! Welcome, " . $admin['lname'];
 
-    }
-    else
-    {
-        # Failed to Login
-        echo"<script>
-                alert('Login Unsuccessful. Please try again later.');
-                window.location.href = 'index.php';
-            </script>";
-    }
-
-    # Close database connection.
-    mysqli_close($conn);
-?>
- 
+echo "<script>window.location.href='admin/dashboard_admin.php';</script>";

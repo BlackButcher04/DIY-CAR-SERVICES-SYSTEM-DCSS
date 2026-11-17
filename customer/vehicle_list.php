@@ -44,7 +44,11 @@
                             <button class="btn btn-sm btn-brand btn-block" type="submit" name="book">Book service</button>
                         </form>
                         <a class="btn btn-sm btn-soft" href="vehicle_update.php?id=<?= (int) $car['carID'] ?>" aria-label="Edit vehicle"><i data-lucide="pencil"></i></a>
-                        <a class="btn btn-sm btn-danger" href="vehicle_delete.php?id=<?= (int) $car['carID'] ?>&user=<?= $id ?>" onclick="return confirm('Delete vehicle <?= htmlspecialchars($car['plate_number']) ?>?')" aria-label="Delete vehicle"><i data-lucide="trash-2"></i></a>
+                        <form method="POST" action="vehicle_delete.php" onsubmit="return confirm('Delete this vehicle?')">
+                            <?= dcss_csrf_field() ?>
+                            <input type="hidden" name="id" value="<?= (int) $car['carID'] ?>">
+                            <button type="submit" class="btn btn-sm btn-danger" aria-label="Delete vehicle <?= htmlspecialchars($car['plate_number']) ?>"><i data-lucide="trash-2"></i></button>
+                        </form>
                     </div>
                 </div>
             </article>

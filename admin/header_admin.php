@@ -1,8 +1,9 @@
 <?php
     # Admin app shell. Session guard + shared chrome for every admin page.
-    if (session_status() === PHP_SESSION_NONE) { session_start(); }
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
     include("../connection.php");
-    if (empty($_SESSION)) {
+    if (empty($_SESSION['adminID'])) {
         die("<script>alert('Invalid Access. Please login.');
         window.location.href = '../logout.php';</script>");
     }
@@ -63,7 +64,7 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="sidebar-brand" href="dashboard_admin.php">
-            <img src="<?= htmlspecialchars($customize['logo']) ?>" alt="">
+            <img src="<?= htmlspecialchars($customize['logo']) ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <div>
                 <div class="name"><?= htmlspecialchars($customize['webtitle']) ?></div>
                 <div class="role">Workshop admin</div>

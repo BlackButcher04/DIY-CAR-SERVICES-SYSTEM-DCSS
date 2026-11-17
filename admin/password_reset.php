@@ -1,6 +1,9 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
     include("../connection.php");
+
+  dcss_require_post("account_settings.php"); // POST + CSRF, or redirect back
     if(empty($_SESSION))
     {
         die ("<script>alert('Invalid Access. Please login.'); 

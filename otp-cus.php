@@ -40,15 +40,15 @@ if (isset($_POST['email'])) {
                 try {
                     // SMTP settings
                     $mail->isSMTP();
-                    $mail->Host = 'mail.dcarss.com'; // Use your email provider's SMTP server
+                    $mail->Host = getenv('DCSS_SMTP_HOST') ?: '';
                     $mail->SMTPAuth = true;
-                    $mail->Username = 'weicar@dcarss.com'; // Your email
-                    $mail->Password = 'Weicar1234'; // Your email password
+                    $mail->Username = getenv('DCSS_SMTP_USER') ?: '';
+                    $mail->Password = getenv('DCSS_SMTP_PASS') ?: '';
                     $mail->SMTPSecure = 'tls';
                     $mail->Port = 587;
 
                     // Email content
-                    $mail->setFrom('dcss@dcarss.com', $customize['webtitle']);
+                    $mail->setFrom(getenv('DCSS_SMTP_FROM') ?: getenv('DCSS_SMTP_USER'), $customize['webtitle']);
                     $mail->addAddress($email); // Recipient email
                     $mail->Subject = 'Your OTP Code';
                     $mail->Body = "Your OTP code is: $otp";

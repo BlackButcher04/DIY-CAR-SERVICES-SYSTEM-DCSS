@@ -19,6 +19,7 @@
         <span class="pill">New package</span>
     </div>
     <form action="services_add_process.php" method="POST" enctype="multipart/form-data" class="needs-validation card-body stack" novalidate>
+<?= dcss_csrf_field() ?>
         <div class="form-grid">
             <div class="field">
                 <label for="servicename">Service name</label>

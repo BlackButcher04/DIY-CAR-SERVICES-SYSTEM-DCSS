@@ -1,7 +1,8 @@
 <?php
     # Customer app shell. Session guard + shared chrome for every customer page.
-    if (session_status() === PHP_SESSION_NONE) { session_start(); }
-    if (empty($_SESSION)) {
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
+    if (empty($_SESSION['customerID'])) {
         die("<script>alert('Invalid Access. Please login.');
         window.location.href = '../logout.php';</script>");
     }
@@ -63,7 +64,7 @@
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="sidebar-brand" href="home.php">
-            <img src="<?= htmlspecialchars($customize['logo']) ?>" alt="">
+            <img src="<?= htmlspecialchars($customize['logo']) ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <div>
                 <div class="name"><?= htmlspecialchars($customize['webtitle']) ?></div>
                 <div class="role">Customer portal</div>

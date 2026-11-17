@@ -456,3 +456,8 @@ table.dataTable thead th.sorting_desc::after { content:" ↓"; color:var(--ink);
 /* --- promo / ad banners keep their aspect instead of cropping text --- */
 .promo, .promo img { display:block; width:100%; }
 .promo img { aspect-ratio:1200/280; height:auto; object-fit:cover; }
+
+/* --- skip link: off-screen until focused, then a normal button --- */
+.skip-link { position:absolute; left:-9999px; top:0; z-index:100; }
+.skip-link:focus { left:16px; top:16px; padding:10px 16px; border-radius:var(--r-sm);
+  background:var(--ink); color:#fff; font-size:13px; font-weight:600; text-decoration:none; }

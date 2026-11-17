@@ -28,12 +28,12 @@
         <div class="bg" style="background-image:url('<?= $banner ?>')"></div>
         <div class="shade"></div>
         <div class="brandline">
-            <img src="<?= $logo ?>" alt="">
+            <img src="<?= $logo ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <span><?= htmlspecialchars($customize['webtitle']) ?></span>
         </div>
         <blockquote>
             <h2>Back on the road,<br>faster.</h2>
-            <p>Back on the road,<br>faster.SUB</p>
+            <p>Reset your password and get straight back to booking.</p>
         </blockquote>
         <div class="foot">
             <div><b>9–5</b>Open daily</div>

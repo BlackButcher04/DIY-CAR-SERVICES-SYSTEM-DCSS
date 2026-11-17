@@ -28,7 +28,7 @@
         <div class="bg" style="background-image:url('<?= $banner ?>')"></div>
         <div class="shade"></div>
         <div class="brandline">
-            <img src="<?= $logo ?>" alt="">
+            <img src="<?= $logo ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <span><?= htmlspecialchars($customize['webtitle']) ?></span>
         </div>
         <blockquote>

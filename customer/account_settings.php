@@ -17,6 +17,7 @@
     <section class="card">
         <div class="card-head"><h2>Profile</h2></div>
         <form action="account_update.php" method="post" class="card-body stack">
+<?= dcss_csrf_field() ?>
             <div class="row" style="gap:14px;margin-bottom:4px">
                 <span class="avatar-lg"><?= dcss_initials($users['fname'], $users['lname']) ?></span>
                 <div>
@@ -37,6 +38,7 @@
     <section class="card" style="align-self:start">
         <div class="card-head"><h2>Password</h2></div>
         <form action="password_reset.php" method="post" class="card-body stack">
+<?= dcss_csrf_field() ?>
             <div class="field"><label for="current">Current password</label><input id="current" type="password" name="current" autocomplete="current-password" required></div>
             <div class="field"><label for="new">New password</label><input id="new" type="password" name="new" autocomplete="new-password" required></div>
             <div class="field"><label for="confirm">Confirm new password</label><input id="confirm" type="password" name="confirm" autocomplete="new-password" required></div>

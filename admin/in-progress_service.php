@@ -1,5 +1,6 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
     if(empty($_SESSION))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
@@ -7,6 +8,8 @@
         </script>");
     }
     include("../connection.php");
+
+  dcss_require_post("dashboard_admin.php"); // POST + CSRF, or redirect back
 
     if (isset($_POST)) {
         $bookingID = $_POST['id'];

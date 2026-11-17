@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../assets/security.php';
+dcss_session_start();
 if(empty($_SESSION))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
@@ -7,6 +8,8 @@ if(empty($_SESSION))
         </script>");
     }
 include("../connection.php");
+
+  dcss_require_post("dashboard_admin.php"); // POST + CSRF, or redirect back
 require '../vendor/autoload.php'; // Load PHPMailer
 
 use PHPMailer\PHPMailer\PHPMailer;
@@ -52,15 +55,15 @@ if (isset($_POST)) {
         try {
             // SMTP settings
             $mail->isSMTP();
-            $mail->Host = 'smtp.gmail.com'; // Use your email provider's SMTP server
+            $mail->Host = getenv('DCSS_SMTP_HOST') ?: 'smtp.gmail.com';
             $mail->SMTPAuth = true;
-            $mail->Username = 'your_email@gmail.com';
-            $mail->Password = 'your_email_password';
+            $mail->Username = getenv('DCSS_SMTP_USER') ?: '';
+            $mail->Password = getenv('DCSS_SMTP_PASS') ?: '';
             $mail->SMTPSecure = 'tls';
             $mail->Port = 587;
 
             // Email content
-            $mail->setFrom('your_email@gmail.com', 'Service Notification');
+            $mail->setFrom(getenv('DCSS_SMTP_FROM') ?: getenv('DCSS_SMTP_USER'), 'Service Notification');
             $mail->addAddress($customerEmail, $customerName);
             $mail->Subject = "Service Complete: $serviceName";
             $mail->Body = "Hello $customerName,\n\nYour service '$serviceName' on $serviceDate is complete and available for pickup. Thank you for choosing us!";

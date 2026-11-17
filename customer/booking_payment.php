@@ -3,6 +3,8 @@
   session_start();
   include("../connection.php");
 
+  dcss_require_post("booking_summary.php"); // POST + CSRF, or redirect back
+
   if(!isset($_POST['book']))
   {
     echo "

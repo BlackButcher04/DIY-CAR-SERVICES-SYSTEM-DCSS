@@ -14,6 +14,7 @@
 ?>
 
 <form action="website_preferences_save.php" method="POST" enctype="multipart/form-data">
+<?= dcss_csrf_field() ?>
     <div class="page-head">
         <div>
             <h1>Website preferences</h1>

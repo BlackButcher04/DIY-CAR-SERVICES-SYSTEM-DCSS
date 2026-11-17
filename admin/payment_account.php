@@ -18,6 +18,7 @@
         <span class="pill"><i data-lucide="credit-card"></i> toyyibPay.com</span>
     </div>
     <form action="payment_account_save.php" method="POST" enctype="multipart/form-data">
+<?= dcss_csrf_field() ?>
         <div class="card-body stack">
             <div class="notice notice-info"><i data-lucide="info"></i><div>Enter your toyyibPay API Secret Key and Category Code. These credentials are stored as password fields.</div></div>
             <input type="hidden" name="id" value="<?= htmlspecialchars($record['customizeID']) ?>">

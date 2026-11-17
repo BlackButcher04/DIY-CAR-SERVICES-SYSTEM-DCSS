@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/assets/security.php';
+dcss_session_start();
 include "connection.php"; // Include your database connection file
 require_once __DIR__ . '/assets/ui.php';
 
@@ -21,8 +23,10 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     // If OTP is valid
     if (mysqli_num_rows($result) > 0) {
 
-        $stmt2 = mysqli_prepare($conn, "UPDATE customer SET otp = ?  WHERE email = ?");
-        mysqli_stmt_bind_param($stmt2, "ss", $otp, $email);
+        // The reset form must prove it came from this verification.
+        $_SESSION['reset_email'] = $email;
+        $stmt2 = mysqli_prepare($conn, "UPDATE customer SET otp = NULL WHERE email = ?");
+        mysqli_stmt_bind_param($stmt2, "s", $email);
 
         if (mysqli_stmt_execute($stmt2)) {
 
@@ -54,7 +58,7 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
             </div>
 
             <form action="updatepassword.php" method="post">
-                <input type="hidden" name="email" value="<?= htmlspecialchars($email) ?>">
+                <?= dcss_csrf_field() ?>
                 <div class="field">
                     <label for="new_password">New password</label>
                     <input type="password" name="new_password" id="new_password" placeholder="Min. 8 characters" autocomplete="new-password" required>

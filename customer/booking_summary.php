@@ -37,6 +37,7 @@
 </div>
 
 <form action="booking_payment.php" method="POST">
+<?= dcss_csrf_field() ?>
     <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px" class="booking-split">
         <div class="stack">
             <section class="card">

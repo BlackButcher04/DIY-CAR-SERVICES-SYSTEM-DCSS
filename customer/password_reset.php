@@ -1,6 +1,9 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/../assets/security.php';
+    dcss_session_start();
     include("../connection.php");
+
+  dcss_require_post("account_settings.php"); // POST + CSRF, or redirect back
 
     # menyemak kewujudan data POST
     if(isset($_POST['update']) && $_SERVER["REQUEST_METHOD"] == "POST")
