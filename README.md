@@ -1,11 +1,10 @@
 # DIY Car Services System (DCSS)
 
-Booking, payment and workshop-management system for **Wei Car Repair and Service** — a
-real-world-style PHP/MySQL application built as a university software-engineering project.
+Workshop management for **Wei Car Repair and Service**: customers book a service, pay a
+deposit online and track the job; the workshop moves each booking through check-in →
+start → finish and emails the customer when the car is ready.
 
-A customer picks a service, chooses a slot, pays a deposit online and tracks the job; the
-workshop moves each booking through a check-in → start → finish workflow and emails the
-customer when the car is ready.
+PHP 8 / MySQL, server-rendered, no build step.
 
 ---
 
@@ -15,13 +14,13 @@ customer when the car is ready.
 | --- | --- |
 | `index.php` | Marketing site — services, how it works, contact form, map |
 | `login.php`, `signup.php`, `forgotpassword.php` | Customer auth, email OTP flow |
-| `login-admin.php`, `forgotpassword-admin.php` | Admin auth |
-| `customer/` | Customer portal — vehicles, booking flow, history, account |
-| `admin/` | Admin console — dashboard, bookings, service catalogue, settings |
-| `assets/` | Design system (`css/dcss.css`), behaviour (`js/dcss.js`), PHP helpers (`ui.php`), hero art |
-| `images/` | Vehicle and service photography referenced from the database |
+| `login-admin.php`, `forgotpassword-admin.php` | Admin auth, two-step |
+| `customer/` | Portal — vehicles, booking flow, history, account |
+| `admin/` | Console — dashboard, bookings, catalogue, settings |
+| `assets/` | Design system, security helpers, behaviour, hero art |
+| `images/` | Uploaded and seeded media (non-executable) |
+| `tests/` | Security and OTP regression checks |
 | `vendor/` | Composer dependencies (PHPMailer, Twilio) |
-| `connection.php` | MySQL connection settings |
 | `dcss (14).sql` | Schema + seed data |
 
 ---
@@ -30,17 +29,17 @@ customer when the car is ready.
 
 **Customer**
 - Register, verify by email OTP, sign in, reset password
-- Add and manage vehicles (plate, brand, model, year, photo), subject to a per-account limit
-- Book a service: pick service → slot → review → pay deposit
-- Current and previous booking records, live status tracking
+- Manage vehicles (plate, brand, model, year, photo), limited per account
+- Book: pick service → slot → review → pay deposit
+- Current and previous bookings with live status
 - Account settings and password change
 
 **Admin**
-- Dashboard with KPIs and the recent-bookings workflow
-- Current (pending / in-progress) and previous booking lists, printable job report (TCPDF)
+- Dashboard with KPIs and the booking workflow
+- Current/previous booking lists, printable job report (TCPDF)
 - Service catalogue CRUD with pricing, deposit and image
-- Storefront settings: branding, banners, accent colour, availability, map location
-- Payment gateway account configuration, staff account settings
+- Storefront: branding, banners, accent colour, availability, map location
+- Payment gateway and staff account settings
 
 ---
 
@@ -50,89 +49,121 @@ customer when the car is ready.
 | --- | --- |
 | Language | PHP 8.2 |
 | Database | MySQL / MariaDB (`dcss`) |
-| Auth | Server sessions; bcrypt (`password_hash`) for admin and newer customer rows |
-| Payments | [toyyibPay](https://toyyibpay.com) — hosted bill, sandbox URL by default |
+| Auth | Sessions; bcrypt via `password_hash` |
+| Payments | [toyyibPay](https://toyyibpay.com) hosted bill, sandbox by default |
 | Email | PHPMailer over SMTP |
-| SMS | Twilio SDK (installed; OTP delivery currently by email) |
+| SMS | Twilio SDK (installed, unused — OTP delivery is email) |
 | PDF | TCPDF |
-| Front end | Server-rendered PHP, no build step |
+| Tests | Plain PHP scripts, no framework |
 
-### Front-end libraries (CDN, SRI-pinned)
-
-Lucide icons · jQuery 3.6.0 · DataTables 1.13.7 · SweetAlert2 11.10.5 · flatpickr 4.6.13 ·
-Leaflet 1.9.4 · Figtree (Google Fonts)
-
-All of them carry `integrity` + `crossorigin` attributes. If you change a pinned version,
-recompute its SRI hash or the browser will refuse to run the file.
+Front-end libraries load from CDN with Subresource Integrity: Lucide 0.454.0,
+jQuery 3.6.0, DataTables 1.13.7, SweetAlert2 11.10.5, flatpickr 4.6.13, Leaflet 1.9.4,
+Figtree. Change a pinned version and you must recompute its hash or the browser refuses it.
 
 ---
 
 ## Design system
 
-The whole UI is one token set in `assets/css/dcss.css`: a neutral ramp (`--n0`…`--n95`),
-`--ink` / `--ink-2` / `--ink-3` text tones, hairline borders and small radii, Figtree
-throughout. The tenant accent comes from the `customize.colour` column and is applied as
-`--brand` on `<body>`, so a workshop can recolour the product without touching CSS.
+One token set in `assets/css/dcss.css`: a neutral ramp (`--n0`…`--n95`),
+`--ink` / `--ink-2` / `--ink-3` text tones, hairline borders, small radii, Figtree. The
+tenant accent comes from `customize.colour` and is applied as `--brand` on `<body>`, so a
+workshop can recolour the product without touching CSS.
 
-Shared primitives: `.card`, `.kpi-grid` / `.kpi`, `.table`, `.btn` (+ `-primary`, `-brand`,
-`-soft`, `-danger`, `-sm`), `.badge-*`, `.pill`, `.field` / `.form-grid`, `.auth`, `.tile`.
+Primitives: `.card`, `.kpi-grid` / `.kpi`, `.table`, `.btn` (`-primary`, `-brand`, `-soft`,
+`-danger`, `-sm`), `.badge-*`, `.pill`, `.field` / `.form-grid`, `.auth`, `.tile`,
+`.skip-link`.
 
-`assets/ui.php` holds the small helpers every page uses — `dcss_brand()`,
-`dcss_status_class()`, `dcss_initials()`, `dcss_money()`, `dcss_active()`.
+`assets/ui.php` holds the presentation helpers (`dcss_brand()`, `dcss_status_class()`,
+`dcss_initials()`, `dcss_money()`, `dcss_active()`). `assets/js/dcss.js` turns
+`<i data-lucide>` into SVG and initialises DataTables, flatpickr and SweetAlert2 — it must
+load on every page or icons silently vanish.
 
-`assets/js/dcss.js` converts `<i data-lucide="…">` into SVG, initialises DataTables,
-flatpickr and SweetAlert2 toasts. It must load on every page or icons silently vanish.
+> `dcss_status_class()` maps the known statuses by exact string and falls back to keyword
+> matching. Statuses are still free text in the schema; a real enum would need a migration.
+
+---
+
+## Security
+
+`assets/security.php`, `assets/otp.php`, `assets/ratelimit.php`, `assets/mail.php`.
+
+| Concern | How it is handled |
+| --- | --- |
+| Sessions | Hardened cookie params (HttpOnly, SameSite=Lax, Secure over HTTPS), `use_strict_mode`, ID rotated on login |
+| Authorization | Separate `customerID` / `adminID` guards; a customer session does not satisfy an admin page |
+| CSRF | Token on every POST form, `dcss_require_post()` on every state-changing handler |
+| Ownership | Vehicle and booking lookups are scoped to the signed-in customer, never a request parameter |
+| Deletes | POST + CSRF + session-scoped, in that order |
+| Uploads | `getimagesize()` validation, jpg/png/webp only, random filenames, PHP execution denied in `images/` |
+| SQL | Prepared statements; ids cast to `int` |
+| OTP | `random_int`, 10-minute expiry, 5-attempt cap, single use, no resend while a code is live |
+| Reset | The verified address is bound to the session — the form cannot name another account |
+| Brute force | Session throttle plus server-side buckets per IP, per address and per (address, IP) |
+| Email disclosure | Codes are mailed, never returned in a response; failures log server-side |
+| Enumeration | Login and reset replies are identical whether or not an account exists |
+| Errors | Database errors go to `error_log`, never to the visitor |
+| Supply chain | SRI on every CDN tag |
+
+Known limits, deliberate:
+
+- OTP email is sent in the request path. Timeouts bound it, but a slow SMTP host still
+  costs the worker; a queue is the fix if this grows.
+- An attacker rotating both IP and address can still trigger sends up to the per-IP cap.
+  A global send ceiling belongs with the queue.
+- The `connection.php` root/blank-password default, and the sample data in
+  `dcss (14).sql`, must be replaced before any real deployment.
 
 ---
 
 ## Getting started
 
-### 1. Requirements
+### Requirements
 
-- Apache + PHP 8.0 or newer (XAMPP, Laragon, or similar)
+- Apache + PHP 8.0+ (XAMPP, Laragon, similar)
 - MySQL 5.7+ / MariaDB 10.4+
 - Composer
 
-### 2. Database
-
-Create the database and import the dump:
+### 1. Database
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE dcss"
 mysql -u root -p dcss < "dcss (14).sql"
 ```
 
-Or import `dcss (14).sql` through phpMyAdmin.
+There is no migration framework: the dump is the schema. If you change a table, change the
+dump too, or a fresh clone will not match the code.
 
-### 3. Dependencies
+### 2. Dependencies
 
 ```bash
 composer install
 ```
 
-### 4. Configuration
+### 3. Configuration
 
-Edit `connection.php` with your MySQL credentials:
+Edit `connection.php` with your MySQL credentials.
 
-```php
-$servername = "localhost";
-$userdb     = "root";
-$passdb     = "";
-$namedb     = "dcss";
-```
+Everything secret comes from the environment:
 
-Then set your own values before running real traffic:
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `DCSS_SMTP_HOST` | SMTP server | unset — **no mail is sent, codes go to the error log** |
+| `DCSS_SMTP_USER` | SMTP username | unset |
+| `DCSS_SMTP_PASS` | SMTP password | unset |
+| `DCSS_SMTP_FROM` | From address | `DCSS_SMTP_USER` |
+| `DCSS_SMTP_PORT` | SMTP port | `587` |
+| `DCSS_BASE_URL` | Public base URL for payment return/callback | `http://127.0.0.1:8080` |
+| `DCSS_TOYYIB_SANDBOX` | `0` for production toyyibPay | sandbox |
 
-| Where | What |
-| --- | --- |
-| `admin/done_service.php` | SMTP `Username` / `Password` / `setFrom` — currently `your_email@gmail.com` placeholders |
-| `otp-adm.php`, `otp-cus.php` | Same SMTP fields for OTP mail |
-| `customer/booking_payment.php` | toyyibPay secret key and category code |
-| `customize` table | Workshop name, banners, colour, phone, location, availability |
+Without SMTP configured, OTP codes are written to the PHP error log rather than shown in
+the browser — check `logs/php_error.log` or your server's log when testing resets.
 
-### 5. Run
+toyyibPay keys and the category code live in the `customize` table and are edited from the
+admin payment settings page.
 
-Drop the project in your web root and open `index.php`, or serve it directly:
+### 4. Run
+
+Drop the project in your web root and open `index.php`, or:
 
 ```bash
 php -S 127.0.0.1:8080
@@ -140,22 +171,24 @@ php -S 127.0.0.1:8080
 
 ---
 
-## Security notes
+## Tests
 
-This is a coursework project. Read the following before exposing it anywhere.
+Plain PHP scripts that hit the running app over HTTP. Each prints `PASS` / `FAIL` lines and
+exits non-zero on failure, so they gate a push or a CI step.
 
-- `connection.php` ships with root and an empty password. Change it.
-- The payment flow runs against the **toyyibPay sandbox** (`dev.toyyibpay.com`). Switch the
-  URL to production and load the keys from the admin settings page before taking money.
-- SMTP credentials are placeholders in the repo; the app will not send mail until you set
-  them. Prefer environment variables over committing real credentials.
-- `dcss (14).sql` seeds the database with sample customers and one admin account. Their
-  details and password hashes exist in the dump and in git history — replace the data, or
-  re-export a sanitised dump, before sharing the project.
-- Several flow endpoints rely on session state rather than re-validating that the resource
-  belongs to the signed-in account. Add ownership checks before production use.
-- `admin/_snap.php` and `customer/_snap.php` exist only for local screenshotting, seed a
-  session and bypass the login gate. They are `.gitignore`d — keep it that way.
+```bash
+php tests/security_test.php        # authz, POST-only deletes, reset endpoints, throttle
+php tests/otp_smoke_test.php       # OTP endpoints boot; full OTP lifecycle
+php tests/otp_disclosure_test.php  # no code ever appears in a response
+php tests/otp_throttle_test.php    # limiter arithmetic, cooldown recovery, live-code rule
+```
+
+They require the server to be running and point at `http://127.0.0.1:8080` unless
+`DCSS_BASE_URL` says otherwise.
+
+> `otp_smoke_test.php` and `otp_throttle_test.php` run in-process against the configured
+> database and temporarily modify OTP columns for the seeded accounts, restoring them
+> afterwards. Do not point them at shared or production data.
 
 ---
 
@@ -163,15 +196,20 @@ This is a coursework project. Read the following before exposing it anywhere.
 
 ```
 .
-├── admin/                  workspace console
+├── admin/                  workshop console
 │   └── tcpdf/              PDF library
 ├── customer/               customer portal
 ├── assets/
-│   ├── css/dcss.css        the design system
+│   ├── css/dcss.css        design system
 │   ├── js/dcss.js          icons, tables, pickers, toasts
 │   ├── img/                hero illustration
-│   └── ui.php              shared PHP helpers
-├── images/                 uploaded and seeded media
+│   ├── ui.php              presentation helpers
+│   ├── security.php        sessions, CSRF, uploads, throttles
+│   ├── otp.php             code issue / consume / live checks
+│   ├── ratelimit.php       server-side buckets
+│   └── mail.php            OTP delivery, SMTP or log fallback
+├── tests/                  regression checks
+├── images/                 media, with .htaccess denying execution
 ├── vendor/                 Composer packages
 ├── connection.php          database connection
 └── dcss (14).sql           schema + seed data
@@ -181,10 +219,9 @@ This is a coursework project. Read the following before exposing it anywhere.
 
 ## Built with
 
-The UI was rebuilt from scratch onto a single neutral design system, with the interface
-work carried out by **Claude Code** and **Codex**, and every change verified against a
-scripted 13-page browser sweep (status codes, layout overflow, icon rendering, console
-errors).
+The interface was rebuilt onto a single neutral design system, with the work carried out by
+**Claude Code** and **Codex** and every change checked against a scripted 13-page browser
+sweep (status codes, layout overflow, icon rendering, console errors).
 
 <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude%20Code-contributor-d97757?logo=anthropic&logoColor=white" alt="Claude Code"></a>
 <a href="https://openai.com/codex"><img src="https://img.shields.io/badge/Codex-contributor-412991?logo=openai&logoColor=white" alt="Codex"></a>
