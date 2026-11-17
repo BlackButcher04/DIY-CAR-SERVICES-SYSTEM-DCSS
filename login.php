@@ -1,132 +1,85 @@
-<!--Basic Login Page for customer-->
 <?php
-    //access file connection
     include('connection.php');
-
-    #Retrieve data of design set by garage from database
+    require_once __DIR__ . '/assets/ui.php';
     $customize_sql = "SELECT * FROM customize";
-    $customize_execute = mysqli_query($conn, $customize_sql);
-    $customize = mysqli_fetch_array($customize_execute);
-
-
-    //close data base
+    $sql_execute = mysqli_query($conn, $customize_sql);
+    $customize = mysqli_fetch_array($sql_execute);
     mysqli_close($conn);
+    $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
-    <link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" type="image/x-icon">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · <?= htmlspecialchars($customize['webtitle']) ?></title>
+    <link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)) ?>" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,200..1000;1,200..1000&family=Raleway:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
-
-    <!-- Custom Styles -->
-    <style>
-        body, h1, h2, h3, h4, h5, h6 {
-            font-family: "Mulish", sans-serif;
-        } 
-        .hero{
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow-y: auto;
-            min-height: auto;
-        }
-        .card{
-            width: 100%;
-            padding: 2rem;
-            max-width: 900px;
-            text-align: center;
-        }
-        .img-container {
-            display: flex;
-            justify-content: center; /* Horizontally center */
-            align-items: center;     /* Vertically center */
-        }
-
-        .img-container img {
-            max-width: 100%; /* Ensure the image fits within its container */
-            max-height: 100%; /* Ensure the image stays inside the container */
-            object-fit: contain; /* Maintain aspect ratio and fit image inside container */
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dcss.css">
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <script src="assets/js/dcss.js" defer></script>
 </head>
+<body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
+<div class="auth">
+    <aside class="auth-visual">
+        <div class="bg" style="background-image:url('<?= htmlspecialchars(substr($customize['banner'] ?? '', 3)) ?>')"></div>
+        <div class="shade"></div>
+        <div class="brandline">
+            <img src="<?= htmlspecialchars(substr($customize['logo'], 3)) ?>" alt="">
+            <span><?= htmlspecialchars($customize['webtitle']) ?></span>
+        </div>
+        <blockquote>
+            <h2>Book the service.<br>We handle the rest.</h2>
+            <p>Pick a slot, drop your car, and follow every job from booking to pickup — all in one place.</p>
+        </blockquote>
+        <div class="foot">
+            <div><b>9–5</b>Open daily</div>
+            <div><b>Same day</b>Most jobs</div>
+            <div><b><?= htmlspecialchars($customize['garage_phone']) ?></b>Call the workshop</div>
+        </div>
+    </aside>
 
-<body class="w3-<?php echo htmlspecialchars($customize['colour']); ?>">
-    <!-- Main Login Section -->
-    <section class="hero is-fullheight" data-aos="fade-up" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-        <!-- White card containing the logo and form -->
-        <div class="w3-margin w3-container w3-white w3-round-large w3-card w3-padding">
-            <div class="w3-row">
-                <!-- Logo Section -->
-                <div class="w3-half">
-                    <div class="w3-container">
-                        <div class="w3-display-container img-container" style="height:400px;">
-                            <img  src="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" class="centered-img" alt="Logo">
-                        </div>
+    <main class="auth-panel">
+        <div class="auth-form">
+            <a class="auth-back" href="index.php"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Back to website</a>
+            <div class="head">
+                <span class="auth-badge"><i data-lucide="shield-check" style="width:13px;height:13px"></i> Customer portal</span>
+                <h1 style="margin-top:12px">Welcome back</h1>
+                <p>Sign in to manage your vehicles and bookings.</p>
+            </div>
+
+            <form action="login_process.php" method="post">
+                <div class="field">
+                    <label for="email">Email address</label>
+                    <div class="field-icon">
+                        <i data-lucide="mail"></i>
+                        <input id="email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required>
                     </div>
                 </div>
-
-                <!-- Login Form Section -->
-                <div class="w3-half" data-aos="fade-up" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-                    <form action="login_process.php" method="post" class="card">
-                        <section class="section">
-                            <h1 class="title">Login</h1>
-                            <h2 class="subtitle">Login to your account to continue.</h2>
-                        </section>
-
-                        <!-- Email Field -->
-                        <div class="field" data-aos="fade-up" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-                            <div class="control has-icons-left">
-                                <input class="input" type="email" placeholder="Email" name="email" required/>
-                                <span class="icon is-left">
-                                    <i class="fas fa-envelope"></i>
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Password Field -->
-                        <div class="field" data-aos="fade-up" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-                            <div class="control has-icons-left">
-                                <input class="input" type="password" placeholder="Password" name="pass" required />
-                                <span class="icon is-left">
-                                    <i class="fas fa-lock"></i>
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Login and Forgot Password Buttons -->
-                        <div class="buttons" data-aos="fade-up" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-                            <a class="button is-ghost" href="forgotpassword.php">Forgot Password?</a>
-                            <input type="submit" name="login" class="button is-success is-outlined is-fullwidth" value="Login">
-                        </div>
-                        
-                        <!-- Sign Up and Admin Login Links -->
-                        Don't have an account? <br>
-                        <a class="button is-ghost" href="signup.php">Sign Up</a><br><br>
-                        <a class="button is-link is-outlined" href="login-admin.php">Login as Admin</a>
-                    </form>
+                <div class="field">
+                    <label for="pass">Password</label>
+                    <div class="field-icon" style="position:relative">
+                        <i data-lucide="lock"></i>
+                        <input id="pass" type="password" name="pass" placeholder="Your password" autocomplete="current-password" required style="padding-right:44px">
+                        <button type="button" data-pw-toggle="pass" aria-label="Show password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;padding:6px;cursor:pointer;color:var(--ink-3);display:grid;place-items:center">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
                 </div>
-            </div>
-        </div>
-    </section>
+                <div class="row-between" style="margin-top:-2px">
+                    <label class="check"><input type="checkbox" name="remember"> Keep me signed in</label>
+                    <a class="link small" href="forgotpassword.php">Forgot password?</a>
+                </div>
+                <button class="btn btn-brand btn-lg btn-block" type="submit" name="login">Sign in</button>
+            </form>
 
-    <!-- JavaScript for SweetAlert -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    <script>
-        AOS.init();
-    </script>
+            <p class="alt">New here? <a class="link" href="signup.php">Create an account</a></p>
+            <hr class="divider" style="margin:22px 0">
+            <p class="alt" style="margin-top:0"><a class="link" href="login-admin.php">Sign in as workshop admin</a></p>
+        </div>
+    </main>
+</div>
 </body>
 </html>

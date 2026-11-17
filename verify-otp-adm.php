@@ -1,123 +1,47 @@
-
 <?php
-    //access file connection
     include('connection.php');
-
-    #Retrieve data of design set by garage from database
+    require_once __DIR__ . '/assets/ui.php';
     $customize_sql = "SELECT * FROM customize";
-    $customize_execute = mysqli_query($conn, $customize_sql);
-    $customize = mysqli_fetch_array($customize_execute);
-
-    $email = $_GET['email'];
-
-    //close data base
-    mysqli_close($conn);
+    $sql_execute = mysqli_query($conn, $customize_sql);
+    $customize = mysqli_fetch_array($sql_execute);
+    $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
+    $logo = htmlspecialchars(substr($customize['logo'], 3));
+    $banner = htmlspecialchars(substr($customize['banner'] ?? '', 3));
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" type="image/x-icon">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forgot Password</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verify admin code · <?= htmlspecialchars($customize['webtitle']) ?></title>
+    <link rel="shortcut icon" href="<?= $logo ?>" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <!-- SweetAlert CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10/dist/sweetalert2.min.css">
-    
-    <style>
-        body, h1, h2, h3, h4, h5, h6 {
-            font-family: "Manrope", sans-serif;
-        } 
-        .hero {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 2rem;
-        }
-        .form-container {
-            width: 100%;
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        .card {
-            width: 100%;
-            padding: 2rem;
-            max-width: 900px;
-        }
-        .field {
-            margin-bottom: 1.5rem;
-        }
-        .input-field:hover label {
-            color: green;
-            transition: color 0.3s ease;
-        }
-        .input-field input:focus {
-            color: green;
-            border-color: green;
-        }
-        .input-field input:focus + label {
-            color: green;
-        }
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-        .section {
-            padding: 1.5rem 0;
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dcss.css">
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <script src="assets/js/dcss.js" defer></script>
 </head>
-<body class="w3-<?php echo $customize['colour']; ?>">
-    <section class="hero">
-        <div class="form-container">
-            <div class="w3-container w3-white w3-round w3-card w3-padding" data-aos="fade-up">
-                <form id="otpForm" action="changepassword-admin.php" method="post" class="card">
-                    <section class="section" data-aos="fade-up">
-                        <h2 class="title">Enter OTP</h2>
-                        <p>Your OTP sent!</p>
-                    </section>
-                    <div class="field input-field" data-aos="fade-up">
-                        <label for="otp">Enter Your OTP</label>
-                        <input type="hidden" name="email" value="<?php echo $email;?>">
-                        <input type="text" id="email" name="otp" class="input" required>
-                    </div>
-                    <div class="buttons" data-aos="fade-up"> 
-                        <input type="submit" name="submit" class="button is-primary is-outlined" value="Confirm">
-                    </div>
-                </form>
+<body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
+<div class="auth" style="grid-template-columns:1fr">
+    <main class="auth-panel" style="background:var(--bg)">
+        <div class="auth-form">
+            <a class="auth-back" href="forgotpassword-admin.php"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Use a different email</a>
+            <div class="head">
+                <span class="auth-badge"><i data-lucide="shield-check" style="width:13px;height:13px"></i> Step 2 of 3</span>
+                <h1 style="margin-top:12px">Enter the admin code</h1>
+                <p>We sent a six-digit code to your admin email.</p>
             </div>
+            <form action="changepassword-admin.php" method="post">
+                <input type="hidden" name="email" value="<?= htmlspecialchars($_GET['email'] ?? '') ?>">
+                <div class="field">
+                    <label for="otp">One-time code</label>
+                    <input id="otp" type="text" name="otp" placeholder="000000" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required style="letter-spacing:.3em;font-size:18px;font-weight:650;text-align:center">
+                </div>
+                <button class="btn btn-primary btn-lg btn-block" type="submit" name="submit">Verify code</button>
+            </form>
         </div>
-    </section>
-    
-    <!-- SweetAlert JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script>
-        // Initialize AOS
-        document.addEventListener('DOMContentLoaded', function() {
-            AOS.init({
-                once: true,
-                duration: 900,
-                easing: 'ease-in-out'
-            });
-        });
-
-        
-    </script>
-    
+    </main>
+</div>
 </body>
 </html>

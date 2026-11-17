@@ -1,133 +1,127 @@
 <?php
     include('header.php');
 
-    if(empty($_POST)){
-        if(!empty($_SESSION['service_selected']))
-        {
-            $_SESSION['service_selected'] = $_SESSION['service_selected'];
-        } else {
-            echo "
-                <script>
-                    alert('Invalid Access. Please login again.');
-                    window.location.href='../logout.php';
-                </script>
-                ";
+    if (empty($_POST)) {
+        if (empty($_SESSION['service_selected'])) {
+            echo "<script>alert('Choose a service first.');window.location.href='booking_type.php';</script>";
+            exit;
         }
-    }else{
-        $_SESSION['service_selected'] = mysqli_real_escape_string($conn, $_POST['service']);
+    } else {
+        $_SESSION['service_selected'] = (int) $_POST['service'];
     }
 
-    $vehicle_sql = "SELECT * FROM car where carID = '".$_SESSION['car_selected']."'";
-    $vehicle_execute = mysqli_query($conn, $vehicle_sql);
-    $vehicle = mysqli_fetch_array($vehicle_execute);
+    $vehicle_sql = "SELECT * FROM car WHERE carID = " . (int) $_SESSION['car_selected'];
+    $vehicle = mysqli_fetch_array(mysqli_query($conn, $vehicle_sql));
+    $service_sql = "SELECT * FROM services WHERE servicesID = " . (int) $_SESSION['service_selected'];
+    $service = mysqli_fetch_array(mysqli_query($conn, $service_sql));
+    if (!$vehicle || !$service) {
+        echo "<script>window.location.href='booking_type.php';</script>";
+        exit;
+    }
 
-    $service_sql = "SELECT * FROM services where servicesID = '".$_SESSION['service_selected']."'";
-    $service_execute = mysqli_query($conn, $service_sql);
-    $service = mysqli_fetch_array($service_execute);
+    $stored_days = array_filter(array_map('trim', explode(',', (string) $customize['off_days'])));
+    $stored_times = array_filter(array_map('trim', explode(',', (string) $customize['available_times'])));
 
-    $stored_days = explode(",", $customize['off_days']);
-    $stored_times = explode(",", $customize['available_times']);
-
-    // Fetch the booking limit set by the admin
-    $limit_sql = "SELECT car_limit FROM customize LIMIT 1";
-    $limit_result = mysqli_query($conn, $limit_sql);
-    $limit_row = mysqli_fetch_assoc($limit_result);
-    $booking_limit = $limit_row['car_limit'];
-
-    // Fetch the number of bookings per date
-    $bookings_sql = "SELECT booking_date, COUNT(*) as booking_count FROM booking GROUP BY booking_date";
-    $bookings_result = mysqli_query($conn, $bookings_sql);
-
-    // Create an associative array to store dates and their booking counts
+    $booking_limit = (int) $customize['car_limit'];
     $booked_dates = [];
+    $bookings_result = mysqli_query($conn, "SELECT booking_date, COUNT(*) AS booking_count FROM booking GROUP BY booking_date");
     while ($row = mysqli_fetch_assoc($bookings_result)) {
-        $booked_dates[$row['booking_date']] = $row['booking_count'];
+        $booked_dates[$row['booking_date']] = (int) $row['booking_count'];
     }
-
-    $booked_dates_json = json_encode($booked_dates);
 ?>
-        <!-- Page Content -->
-        <div style="margin-left:235px; display:none;" id="side2" class="w3-main w3-animate-bottom">
 
-            <div class="w3-container">
+<div class="steps">
+    <span class="step is-done"><span class="n">✓</span> Service</span>
+    <span class="step-line"></span>
+    <span class="step is-active"><span class="n">2</span> Schedule</span>
+    <span class="step-line"></span>
+    <span class="step"><span class="n">3</span> Summary</span>
+    <span class="step-line"></span>
+    <span class="step"><span class="n">4</span> Payment</span>
+</div>
+
+<div class="page-head">
+    <div>
+        <h1>Pick a date and time</h1>
+        <p>Available slots depend on the workshop schedule and daily booking limit.</p>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px" class="booking-split">
+    <form action="booking_summary.php" method="POST" class="card">
+        <div class="card-head"><h2>Schedule</h2></div>
+        <div class="card-body stack">
+            <div class="field">
+                <label for="datepicker">Service date</label>
+                <input class="input no-flatpickr" type="date" name="date" id="datepicker" required>
+                <span class="hint">Closed days and fully booked dates are disabled.</span>
             </div>
-
-            <div class="w3-margin w3-white w3-container w3-border w3-round w3-padding w3-card-2">
-                <div class="w3-row">
-                    <div class="w3-col w3-container" style="width:200px">
-                        <a href="home.php"><i class="material-icons w3-margin">close</i></a>
-                    </div>
-                    <div class="w3-col w3-container" style="width:800px">
-                        <!--multipart/form-data pass image dlm upload php -->
-                        <h3>Service Schedule</h3>
-                        <div class="w3-container w3-padding w3-margin-bottom w3-round-large w3-border">
-                            <h6>Car Selected: <b><?php echo $vehicle['plate_number']." (".$vehicle['brand']." ".$vehicle['model']." ".$vehicle['mac_year'].")"; ?></b></h6>
-                        </div>
-                        <div class="w3-container w3-padding w3-margin-bottom w3-round-large w3-border">
-                            <h6>Service Selected: <b><?php echo $service['service_name']; ?></b></h6>
-                        </div>
-                        <div class="w3-container w3-padding w3-margin-bottom w3-round-large w3-border">
-                            <form action="booking_summary.php" method="POST" enctype="multipart/form-data">
-
-                                <h6>1. Date</h6>
-                                <input class="w3-input w3-border w3-round" type="date" name="date" id="datepicker" required><br>
-
-                                <h6>2. Available Time</h6>
-                                <select class="w3-input w3-border w3-round" id="bookingTime" name="time" required>
-                                    <option value="" disabled selected>Select a time slot</option>
-                                    <?php 
-                                        foreach($stored_times as $times){
-                                            $times = trim($times);
-                                            echo "<option value='".$times."'>".$times."</option>";
-                                        };
-                                    ?>
-                                </select><br>
-                        </div>
-                                <div class="w3-margin w3-right">
-                                    <a class="w3-button w3-round-large w3-border w3-border-<?php echo $customize['colour']; ?>" href="booking_type.php">
-                                    <i class="material-icons w3-large">arrow_back</i> Previous</a>
-                                    <button class="w3-button w3-round-large w3-<?php echo $customize['colour']; ?>" name="next" type="submit">
-                                        <i class="material-icons w3-large">arrow_forward</i> Next
-                                    </button>
-                                </div>
-                            </form>
-                    </div>
-                    <div class="w3-col w3-container" style="width:100px"> 
-                    </div>
-                </div>
+            <div class="field">
+                <label for="bookingTime">Time slot</label>
+                <select class="select" id="bookingTime" name="time" required>
+                    <option value="" disabled selected>Select a time slot</option>
+                    <?php foreach ($stored_times as $times): ?>
+                        <option value="<?= htmlspecialchars($times) ?>"><?= htmlspecialchars($times) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="notice notice-info">
+                <i data-lucide="info"></i>
+                <span>Drop the car off at the start of your slot. Most jobs are ready the same day.</span>
             </div>
         </div>
+        <div class="card-foot row" style="justify-content:space-between">
+            <a class="btn btn-ghost" href="booking_type.php"><i data-lucide="arrow-left"></i> Back</a>
+            <button class="btn btn-primary" name="next" type="submit">Review booking <i data-lucide="arrow-right"></i></button>
+        </div>
+    </form>
 
-        <script>
-            // Parse the PHP array of booked dates into JavaScript
-            var bookedDates = JSON.parse('<?php echo $booked_dates_json; ?>');
-            var bookingLimit = <?php echo $booking_limit; ?>;
-            var storedDays = JSON.parse('<?php echo json_encode($stored_days); ?>');
+    <aside class="card" style="align-self:start">
+        <div class="card-head"><h2>Your selection</h2></div>
+        <div class="card-body stack" style="gap:14px">
+            <div class="row" style="gap:12px">
+                <img src="<?= htmlspecialchars($vehicle['image']) ?>" alt="" style="width:74px;height:54px;object-fit:cover;border-radius:9px">
+                <div>
+                    <div class="strong"><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model']) ?></div>
+                    <div class="small muted"><?= htmlspecialchars($vehicle['plate_number']) ?> · <?= htmlspecialchars($vehicle['mac_year']) ?></div>
+                </div>
+            </div>
+            <hr class="divider">
+            <div class="row-between">
+                <span class="small muted">Service</span>
+                <span class="strong"><?= htmlspecialchars($service['service_name']) ?></span>
+            </div>
+            <div class="row-between">
+                <span class="small muted">Price range</span>
+                <span>RM <?= htmlspecialchars($service['price_range']) ?></span>
+            </div>
+            <div class="row-between">
+                <span class="small muted">Deposit due now</span>
+                <span class="strong"><?= dcss_money($service['deposit']) ?></span>
+            </div>
+        </div>
+    </aside>
+</div>
 
-            // Initialize Flatpickr with custom logic to disable fully booked days
-            flatpickr("#datepicker", {
-                minDate: "today",
-                disable: [
-                    function(date) {
-                        // Format the date as Y-m-d (same as in PHP)
-                        var formattedDate = flatpickr.formatDate(date, "Y-m-d");
-
-                        // Disable if the date is today
-                        var isToday = formattedDate === flatpickr.formatDate(new Date(), "Y-m-d");
-
-                        // Check if the day is in the off-days array
-                        var isOffDay = storedDays.includes(date.getDay().toString());
-
-                        // Check if the date is fully booked
-                        var isFullyBooked = bookedDates[formattedDate] >= bookingLimit;
-
-                        // Disable the date if it's an off-day or fully booked
-                        return isToday || isOffDay || isFullyBooked;
-                    }
-                ],
-                dateFormat: "Y-m-d",
-            });
-        </script>
-    </body>
-</html>
+</main>
+</div>
+</div>
+<script>
+    var bookedDates = <?= json_encode($booked_dates) ?>;
+    var bookingLimit = <?= $booking_limit ?: 1 ?>;
+    var storedDays = <?= json_encode(array_values($stored_days)) ?>;
+    flatpickr('#datepicker', {
+        minDate: 'today',
+        dateFormat: 'Y-m-d',
+        disable: [function (date) {
+            var key = flatpickr.formatDate(date, 'Y-m-d');
+            var isToday = key === flatpickr.formatDate(new Date(), 'Y-m-d');
+            var isOffDay = storedDays.indexOf(date.getDay().toString()) !== -1;
+            var isFull = (bookedDates[key] || 0) >= bookingLimit;
+            return isToday || isOffDay || isFull;
+        }]
+    });
+</script>
 <?php mysqli_close($conn); ?>
+</body>
+</html>

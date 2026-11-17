@@ -10,73 +10,91 @@
     $service = mysqli_fetch_array($service_execute);
     mysqli_close($conn);
 ?>
-        <!-- Page Content -->
-        <div style="margin-left:235px; display:none;" id="side2" class="w3-main w3-animate-bottom">
 
-            <div class="w3-container">
-                <div class="w3-margin w3-white w3-container w3-border w3-round w3-padding w3-card">
-                    <div class="w3-row">
-                        <div class="w3-quarter w3-container">
-                            <a href="services_list.php"><i class="material-icons w3-margin">arrow_back</i></a>
-                        </div>
-                        <div class="w3-half w3-container">
-                            <!--multipart/form-data pass image dlm upload php -->
-                            <h2>Update service</h2>
-                            <form action="services_update_process.php" method="POST" enctype="multipart/form-data">
-                                <!--You may start edit form here-->
-                                <input type="hidden" name="id" value="<?php echo $service['servicesID']; ?>" >
+<div class="page-head">
+    <div>
+        <h1>Update service</h1>
+        <p>Edit the details customers see for this service package.</p>
+    </div>
+    <div class="actions">
+        <a class="btn btn-soft" href="services_list.php"><i data-lucide="arrow-left"></i> Back to services</a>
+    </div>
+</div>
 
-                                <label>Service Name</label>
-                                <input class="w3-input w3-border w3-round" type="text" name="service_name" value="<?PHP echo $service['service_name']; ?>" ><br>
-
-                                <label>Photo Upload</label><br>
-                                <input class="w3-input w3-border w3-round" type="file" name="service_image"><br>
-
-                                <label>Service Description (max 50 words)</label>
-                                <textarea class="w3-input w3-border w3-round" data-max-words="50" data-announce="true" rows="8" name="des"><?PHP echo $service['description']; ?></textarea><br>
-
-                                <label>Price Range</label>
-                                <input class="w3-input w3-border w3-round" type="text" name="price_range" value="<?PHP echo $service['price_range']; ?>"><br>
-
-                                <label>Deposit</label>
-                                <input class="w3-input w3-border w3-round" type="text" name="deposit" value="<?PHP echo $service['deposit']; ?>"><br>
-
-                                <!--Button segment-->
-                                <div class="w3-right">
-                                    <button class="w3-btn w3-round-large w3-<?php echo $customize['colour']; ?>" type="submit" name="update">
-                                        <i class="material-icons w3-large">update</i> update</button>
-                                    <button class="w3-btn w3-round-large w3-border w3-border-<?php echo $customize['colour']; ?>" type="reset">Reset</button>
-                                </div>
-
-                            </form>
-                        </div>
-                        <div class="w3-quarter w3-container">
-                        </div>
-                    </div>
-                </div>
+<section class="card" style="max-width:920px">
+    <div class="card-head">
+        <h2><?= htmlspecialchars($service['service_name']) ?></h2>
+        <span class="pill">Service #<?= htmlspecialchars($service['servicesID']) ?></span>
+    </div>
+    <form action="services_update_process.php" method="POST" enctype="multipart/form-data" class="card-body stack">
+        <input type="hidden" name="id" value="<?= htmlspecialchars($service['servicesID']) ?>">
+        <div class="form-grid">
+            <div class="field">
+                <label for="service_name">Service name</label>
+                <input id="service_name" type="text" name="service_name" value="<?= htmlspecialchars($service['service_name']) ?>">
+            </div>
+            <div class="field">
+                <label for="service_image">Photo upload</label>
+                <input id="service_image" type="file" name="service_image" accept="image/*">
+                <div class="hint">Leave empty to keep the current image.</div>
+            </div>
+            <div class="field span-2">
+                <label for="service-preview">Image preview</label>
+                <?php if (!empty($service['image'])): ?>
+                    <img id="service-preview" src="<?= htmlspecialchars($service['image']) ?>" alt="<?= htmlspecialchars($service['service_name']) ?>" style="width:100%;max-height:260px;object-fit:cover;border-radius:10px">
+                    <div id="service-preview-empty" class="empty hide" style="padding:22px"><p>No image available.</p></div>
+                <?php else: ?>
+                    <img id="service-preview" class="hide" alt="Selected service preview" style="width:100%;max-height:260px;object-fit:cover;border-radius:10px">
+                    <div id="service-preview-empty" class="empty" style="padding:22px"><p>No image available.</p></div>
+                <?php endif; ?>
+            </div>
+            <div class="field span-2">
+                <label for="description">Service description (max 50 words)</label>
+                <textarea id="description" class="textarea" data-max-words="50" data-announce="true" rows="8" name="des"><?= htmlspecialchars($service['description']) ?></textarea>
+            </div>
+            <div class="field">
+                <label for="price_range">Price range</label>
+                <input id="price_range" type="text" name="price_range" value="<?= htmlspecialchars($service['price_range']) ?>">
+            </div>
+            <div class="field">
+                <label for="deposit">Deposit</label>
+                <input id="deposit" type="text" name="deposit" value="<?= htmlspecialchars($service['deposit']) ?>">
             </div>
         </div>
-    </body>
-</html>
+        <div class="row" style="justify-content:flex-end">
+            <button class="btn btn-soft" type="reset">Reset</button>
+            <button class="btn btn-primary" type="submit" name="update"><i data-lucide="save"></i> Update service</button>
+        </div>
+    </form>
+</section>
 
+</main>
+</div>
+</div>
+<script src="../assets/js/dcss.js"></script>
 <script>
-    // Get all textareas that have a word limit
     document.querySelectorAll('textarea[data-max-words]').forEach(textarea => {
-        // Remember the word limit for the current textarea
         let maxWords = parseInt(textarea.getAttribute('data-max-words') || 0);
-
-        // Add an event listener to test for input changes
         textarea.addEventListener('input', e => {
             let target = e.currentTarget;
-
-            // Get the current text and split it by spaces to get word count
             let words = target.value.trim().split(/\s+/).filter(word => word.length > 0).length;
-
-            // If the word count exceeds the limit, stop further input
             if (words > maxWords) {
                 target.value = target.value.split(/\s+/).slice(0, maxWords).join(" ");
                 alert('Word Limit Reached');
             }
         });
     });
+
+    const serviceImage = document.getElementById('service_image');
+    const servicePreview = document.getElementById('service-preview');
+    const servicePreviewEmpty = document.getElementById('service-preview-empty');
+    serviceImage.addEventListener('change', () => {
+        const file = serviceImage.files[0];
+        if (!file) return;
+        servicePreview.src = URL.createObjectURL(file);
+        servicePreview.classList.remove('hide');
+        servicePreviewEmpty.classList.add('hide');
+    });
 </script>
+</body>
+</html>

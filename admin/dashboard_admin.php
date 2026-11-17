@@ -1,9 +1,9 @@
 <?php
     include('header_admin.php');
-    
+
     if(empty($_SESSION))
     {
-        die ("<script>alert('Error.'); 
+        die ("<script>alert('Error.');
         window.location.href = '../index.php';
         </script>");
     };
@@ -25,213 +25,204 @@
     $execute_count2 = mysqli_query($conn, $count_services);
     $result2 = mysqli_fetch_array($execute_count2);
 
-
     $count_customer = "SELECT COUNT(*)
                 FROM customer";
     $execute_count3 = mysqli_query($conn, $count_customer);
     $result3 = mysqli_fetch_array($execute_count3);
 
+    $count_completed = "SELECT COUNT(*) FROM booking WHERE status = 'Available for Pickup'";
+    $execute_count4 = mysqli_query($conn, $count_completed);
+    $result4 = mysqli_fetch_array($execute_count4);
 ?>
 
-
-<!-- Page Content -->
-    <div style="margin-left:235px; display:none;" id="side2" class="w3-main w3-animate-bottom">
-        <div class="w3-container">
-            <div class="w3-round-large w3-margin w3-container w3-padding w3-card w3-<?php echo $customize['colour']; ?>">
-                <button class="w3-button w3-round-large w3-border w3-xlarge w3-left w3-hide-large" onclick="sideOpen()">&#9776;</button>
-                <div class="w3-row">
-                    <div class="w3-half">
-                        <h3>Dashboard Admin</h3>
-                    </div>
-                    <div class="w3-half">
-                        <div class="w3-right">
-                            <h5>Welcome, <?php echo $admin['lname']." (".$admin['status'].")";?></h5>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!--Content-->
-            <div class="w3-margin w3-white w3-container w3-border w3-round w3-padding w3-card">
-                <h4 id="currentDateTime"><?php echo $currentDateTime; ?></h4>
-                <div class="w3-row w3-margin-bottom" >
-                    <div class="w3-third">
-                        <div class="w3-container w3-round-large w3-padding w3-margin w3-card w3-<?php echo $customize['colour']; ?>" >
-                            <p>Total Booking</p>
-                            <h3><?php echo $result1[0];?> Bookings</h3>
-                        </div>
-                    </div>
-                    <div class="w3-third">
-                        <div class="w3-container w3-round-large w3-padding w3-margin w3-card w3-<?php echo $customize['colour']; ?>">
-                            <p>Total Services</p>
-                            <h3><?php echo $result2[0];?> Services</h3>
-                        </div>
-                    </div>
-                    <div class="w3-third">
-                        <div class="w3-container w3-round-large w3-padding w3-margin w3-card w3-<?php echo $customize['colour']; ?>">
-                            <p>Total Users</p>
-                            <h3><?php echo $result3[0];?> Users</h3>
-                        </div>
-                    </div>
-                </div>
-                <div class="w3-bar w3-<?php echo $customize['colour']; ?> w3-round">
-                    <button class="w3-bar-item w3-button" onclick="openCity('booking')">Booking</button>
-                    <!--<button class="w3-bar-item w3-button" onclick="openCity('rank')">Service Rank</button>-->
-                    <button class="w3-bar-item w3-button" onclick="openCity('feedback')">Feedback</button>
-                </div>
-
-                <!--Booking-->
-                <div id="booking" class="w3-container w3-padding item"> 
-                    <h2>Newest booking!</h2>
-                    <p>Here are the Latest Booking list. To view Past Booking record, please click <a class="w3-text-indigo" href="past_booking_list.php">Here</a>.</p>
-                    <table id="studentsTable" width='100%' class='display w3-border'>
-                        <thead>
-                            <tr class='w3-<?php echo $customize['colour']; ?>'>
-                                <th>Plate Number</th>
-                                <th>Brand & Model</th>
-                                <th>Services</th>
-                                <th>Deposit Paid (RM)</th>
-                                <th>Time</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                                <th class="w3-center">Operation</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        <?php
-                                # Query the booking list
-                                $query_bookinglist = "
-                                SELECT
-                                    booking.bookingID, 
-                                    car.model,
-                                    car.brand,
-                                    car.mac_year,
-                                    car.plate_number, 
-                                    services.service_name, 
-                                    booking.pay_amount,
-                                    booking.booking_time, 
-                                    booking.booking_date, 
-                                    booking.status
-                                FROM booking
-                                INNER JOIN car ON booking.carID = car.carID
-                                INNER JOIN services ON booking.servicesID = services.servicesID
-                                WHERE booking.status = 'Book Successful' OR booking.status = 'In Progress Service' OR booking.status = 'Pending Service'";
-                                # Execute the query
-                                $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
-
-                                # Fill the data queried
-                                while($list = mysqli_fetch_array($execute_bookinglist))
-                                {
-                                    if ($list['status'] == "Book Successful") {
-                                        $pending_disabled = '';
-                                        $inprogress_disabled = 'disabled';
-                                        $done_disabled = 'disabled';
-                                    } else if ($list['status'] == "Pending Service") {
-                                        $pending_disabled = 'disabled';
-                                        $inprogress_disabled = '';
-                                        $done_disabled = 'disabled';
-                                    } else if ($list['status'] == "In Progress Service") {
-                                        $pending_disabled = 'disabled';
-                                        $inprogress_disabled = 'disabled';
-                                        $done_disabled = '';
-                                    }
-
-                                    echo"
-                                    <tr>
-                                        <td>".$list['plate_number']."</td>
-                                        <td>".$list['brand']." ".$list['model']." ".$list['mac_year']."</td>
-                                        <td>".$list['service_name']."</td>
-                                        <td>".$list['pay_amount']."</td>
-                                        <td>".$list['booking_time']."</td>
-                                        <td>".$list['booking_date']."</td>
-                                        <td>".$list['status']."</td>
-                                        <td style='width: 200px; text-align: center; padding: 0;'>
-                                            <div style='display: flex; justify-content: center; gap: 10px; margin: 0;'>
-                                                <form method='POST' action='pending_service.php'>
-                                                    <input type='hidden' name='id' value='".$list['bookingID']."'>
-                                                    <button type='submit' class='w3-button w3-round-large w3-blue' $pending_disabled>Check In</button>
-                                                </form>
-                                                <form method='POST' action='in-progress_service.php'>
-                                                    <input type='hidden' name='id' value='".$list['bookingID']."'>
-                                                    <button type='submit' class='w3-button w3-round-large w3-green' $inprogress_disabled>Start</button>
-                                                </form>
-                                                <form method='POST' action='done_service.php'>
-                                                    <input type='hidden' name='id' value='".$list['bookingID']."'>
-                                                    <button type='submit' class='w3-button w3-round-large w3-red' $done_disabled>End</button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>";
-                                }
-                            ?>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!--Rank
-                <div id="rank" class="w3-container item" style="display:none">
-                    <h2>Service Rank</h2>
-                    <p>top service every month</p> 
-                </div>-->
-
-                <!--Feedback-->
-                <div id="feedback" class="w3-container w3-padding item" style="display:none">
-                    <h2>Feedback</h2>
-                    <p>Feedback from customer</p>
-                    <!--Vehicle List -->
-                    <table id="studentsTable2" width='100%' class='display w3-border'>
-                        <thead>
-                            <tr class='w3-<?php echo $customize['colour']; ?>'>
-                                <th>No.</th>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Subject</th>
-                                <th>Comment</th>
-                                <th>Date</th>
-                                <th>Time</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php
-                                $count = 1;
-                                # Query the services list
-                                $feedback_query ="SELECT * FROM feedback";
-
-                                # Execute the query
-                                $feedback_execute = mysqli_query($conn,$feedback_query);
-
-                                # Fill the data by sql query
-                                while($feedback = mysqli_fetch_array($feedback_execute))
-                                {
-                                    echo"
-                                    <tr>
-                                        <td>".$count++."</td>
-                                        <td>".$feedback['name']."</td>
-                                        <td>".$feedback['email']."</td>
-                                        <td>".$feedback['subject']."</td>
-                                        <td>".$feedback['comment']."</td>
-                                        <td>".$feedback['comment_date']."</td>
-                                        <td>".$feedback['comment_time']."</td>
-                                    </tr>";
-                                }
-                            ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+<div class="page-head">
+    <div>
+        <h1>Workshop overview</h1>
+        <p>Welcome back, <?= htmlspecialchars($admin['lname']) ?>. Here is what needs attention.</p>
     </div>
-</body> 
-</html>
+    <div class="actions">
+        <span class="pill"><i data-lucide="clock-3"></i> <span id="currentDateTime"><?= htmlspecialchars($currentDateTime) ?></span></span>
+    </div>
+</div>
 
-<?php 
+<div class="kpi-grid" style="margin-bottom:18px">
+    <div class="kpi">
+        <div class="k"><span>Active bookings</span><i data-lucide="calendar-clock"></i></div>
+        <div class="v"><?= (int) $result1[0] ?></div>
+        <div class="s">Booked, checked in or in progress</div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Ready for pickup</span><i data-lucide="circle-check-big"></i></div>
+        <div class="v"><?= (int) $result4[0] ?></div>
+        <div class="s">Completed jobs awaiting collection</div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Service catalogue</span><i data-lucide="wrench"></i></div>
+        <div class="v"><?= (int) $result2[0] ?></div>
+        <div class="s"><a class="link" href="services_list.php">Manage services</a></div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Registered customers</span><i data-lucide="users"></i></div>
+        <div class="v"><?= (int) $result3[0] ?></div>
+        <div class="s">Customer accounts</div>
+    </div>
+</div>
+
+<div class="stack" style="gap:18px">
+    <section class="card">
+        <div class="card-head">
+            <div>
+                <h2>Recent bookings</h2>
+                <p class="small muted">Move each job through the workshop workflow.</p>
+            </div>
+            <a class="btn btn-sm btn-soft" href="past_booking_list.php"><i data-lucide="history"></i> Previous bookings</a>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Vehicle</th>
+                        <th>Service</th>
+                        <th>Deposit</th>
+                        <th>Schedule</th>
+                        <th>Status</th>
+                        <th class="num">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                        # Query the booking list
+                        $query_bookinglist = "
+                        SELECT
+                            booking.bookingID,
+                            car.model,
+                            car.brand,
+                            car.mac_year,
+                            car.plate_number,
+                            services.service_name,
+                            booking.pay_amount,
+                            booking.booking_time,
+                            booking.booking_date,
+                            booking.status
+                        FROM booking
+                        INNER JOIN car ON booking.carID = car.carID
+                        INNER JOIN services ON booking.servicesID = services.servicesID
+                        WHERE booking.status = 'Book Successful' OR booking.status = 'In Progress Service' OR booking.status = 'Pending Service'";
+                        # Execute the query
+                        $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
+
+                        # Fill the data queried
+                        while($list = mysqli_fetch_array($execute_bookinglist))
+                        {
+                            // One action per row: only the next workflow step is possible.
+                            $next = [
+                                'Book Successful'      => ['pending_service.php', 'Check in'],
+                                'Pending Service'      => ['in-progress_service.php', 'Start'],
+                                'In Progress Service'  => ['done_service.php', 'End'],
+                            ][$list['status']] ?? null;
+                    ?>
+                        <tr>
+                            <td>
+                                <div class="cell-main"><?= htmlspecialchars($list['plate_number']) ?></div>
+                                <div class="small muted"><?= htmlspecialchars($list['brand'] . ' ' . $list['model'] . ' ' . $list['mac_year']) ?></div>
+                            </td>
+                            <td><?= htmlspecialchars($list['service_name']) ?></td>
+                            <td class="num"><?= dcss_money($list['pay_amount']) ?></td>
+                            <td>
+                                <div><?= htmlspecialchars($list['booking_date']) ?></div>
+                                <div class="small muted"><?= htmlspecialchars($list['booking_time']) ?></div>
+                            </td>
+                            <td><span class="badge <?= dcss_status_class($list['status']) ?>"><?= htmlspecialchars($list['status']) ?></span></td>
+                            <td>
+                                <?php if ($next): ?>
+                                <form method="POST" action="<?= $next[0] ?>">
+                                    <input type="hidden" name="id" value="<?= htmlspecialchars($list['bookingID']) ?>">
+                                    <button type="submit" class="btn btn-sm btn-primary"><?= $next[1] ?></button>
+                                </form>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php } ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="form-grid" style="align-items:start">
+        <section class="card card-pad">
+            <div class="section-title">Quick actions</div>
+            <div class="list" style="margin:10px -22px -22px">
+                <a class="list-row" href="booking_list.php">
+                    <span class="lead"><i data-lucide="calendar-days"></i></span>
+                    <span class="grow"><span class="title">Current bookings</span><span class="sub" style="display:block">Review active and upcoming jobs</span></span>
+                    <i data-lucide="chevron-right"></i>
+                </a>
+                <a class="list-row" href="services_add.php">
+                    <span class="lead"><i data-lucide="plus"></i></span>
+                    <span class="grow"><span class="title">Add a service</span><span class="sub" style="display:block">Create a service package</span></span>
+                    <i data-lucide="chevron-right"></i>
+                </a>
+                <a class="list-row" href="website_preferences.php">
+                    <span class="lead"><i data-lucide="palette"></i></span>
+                    <span class="grow"><span class="title">Website preferences</span><span class="sub" style="display:block">Update branding and storefront content</span></span>
+                    <i data-lucide="chevron-right"></i>
+                </a>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Customer feedback</h2>
+                <i data-lucide="message-square-text" class="muted"></i>
+            </div>
+            <div class="table-wrap">
+                <table class="table" data-table>
+                    <thead>
+                        <tr><th>Customer</th><th>Feedback</th><th>Received</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                            # Query the services list
+                            $feedback_query ="SELECT * FROM feedback";
+                            # Execute the query
+                            $feedback_execute = mysqli_query($conn,$feedback_query);
+                            # Fill the data by sql query
+                            while($feedback = mysqli_fetch_array($feedback_execute))
+                            {
+                        ?>
+                            <tr>
+                                <td>
+                                    <div class="cell-main"><?= htmlspecialchars($feedback['name']) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($feedback['email']) ?></div>
+                                </td>
+                                <td>
+                                    <div class="cell-main"><?= htmlspecialchars($feedback['subject']) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($feedback['comment']) ?></div>
+                                </td>
+                                <td>
+                                    <div><?= htmlspecialchars($feedback['comment_date']) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($feedback['comment_time']) ?></div>
+                                </td>
+                            </tr>
+                        <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+</main>
+</div>
+</div>
+<?php
     if (isset($_SESSION['message_error'])){
         echo"<script>
         Swal.fire({
             icon: 'error',
             title: 'Unsuccessful',
             text: '".htmlspecialchars($_SESSION['message_error'])."',
-            confirmButtonText: 'OK' 
+            confirmButtonText: 'OK'
         });
         </script>";
         unset($_SESSION['message_error']);
@@ -242,7 +233,7 @@
             icon: 'success',
             title: 'Successful',
             text: '".htmlspecialchars($_SESSION['message_ok'])."',
-            confirmButtonText: 'OK' 
+            confirmButtonText: 'OK'
         });
         </script>";
         unset($_SESSION['message_error']);
@@ -251,19 +242,15 @@
         unset($_SESSION['message_error']);
         unset($_SESSION['message_ok']);
     }
-    mysqli_close($conn); 
+    mysqli_close($conn);
 ?>
-
+<script src="../assets/js/dcss.js"></script>
 <script>
-
-    function openCity(itemName) {
-        var i;
-        var x = document.getElementsByClassName("item");
-        for (i = 0; i < x.length; i++) {
-            x[i].style.display = "none";  
-        }
-        document.getElementById(itemName).style.display = "block";  
-    }
+    document.querySelectorAll('.actions button[disabled]').forEach(function (button) {
+        button.closest('form').addEventListener('submit', function (event) {
+            if (event.submitter === button || !event.submitter) event.preventDefault();
+        });
+    });
 
     // Function to update the time every second
     function updateTime() {
@@ -274,12 +261,10 @@
         var hours = ("0" + now.getHours()).slice(-2);
         var minutes = ("0" + now.getMinutes()).slice(-2);
         var seconds = ("0" + now.getSeconds()).slice(-2);
-        
         var currentDateTime = year + "-" + month + "-" + day + " " + hours + ":" + minutes + ":" + seconds;
-        
         document.getElementById('currentDateTime').innerHTML = currentDateTime;
     }
-
-    // Update the time every second
     setInterval(updateTime, 1000);
 </script>
+</body>
+</html>

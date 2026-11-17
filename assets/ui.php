@@ -1,0 +1,52 @@
+<?php
+/* Shared UI helpers: brand colour mapping (W3 names in customize.colour),
+   status tones, initials and money formatting. */
+
+function dcss_brand(?string $w3): string
+{
+    $map = [
+        'deep-purple' => '#5b21b6', 'purple' => '#7e22ce', 'indigo' => '#4338ca',
+        'blue' => '#1d4ed8', 'light-blue' => '#0369a1', 'teal' => '#0f766e',
+        'green' => '#15803d', 'dark-green' => '#166534', 'lime' => '#4d7c0f',
+        'amber' => '#b45309', 'orange' => '#c2410c', 'deep-orange' => '#c2410c',
+        'red' => '#b91c1c', 'dark-red' => '#991b1b', 'pink' => '#be185d',
+        'brown' => '#8d5524', 'blue-grey' => '#475569', 'grey' => '#525252',
+        'black' => '#111111', 'dark-grey' => '#303030',
+    ];
+    return $map[strtolower(trim((string) $w3))] ?? '#5b21b6';
+}
+
+function dcss_status_class(?string $status): string
+{
+    $s = strtolower((string) $status);
+    if (str_contains($s, 'success') || str_contains($s, 'complete') || str_contains($s, 'done') || str_contains($s, 'pickup')) {
+        return 'badge-ok';
+    }
+    if (str_contains($s, 'progress')) {
+        return 'badge-info';
+    }
+    if (str_contains($s, 'pending') || str_contains($s, 'booked') || str_contains($s, 'paid')) {
+        return 'badge-warn';
+    }
+    if (str_contains($s, 'unsuccess') || str_contains($s, 'cancel') || str_contains($s, 'fail') || str_contains($s, 'unpaid')) {
+        return 'badge-bad';
+    }
+    return '';
+}
+
+function dcss_initials(?string $first, ?string $last = ''): string
+{
+    $a = strtoupper(substr(trim((string) $first), 0, 1));
+    $b = strtoupper(substr(trim((string) $last), 0, 1));
+    return ($a . $b) ?: 'U';
+}
+
+function dcss_money($amount): string
+{
+    return 'RM ' . number_format((float) $amount, 2);
+}
+
+function dcss_active(string $file): string
+{
+    return basename($_SERVER['PHP_SELF'] ?? '') === $file ? ' is-active' : '';
+}

@@ -1,153 +1,83 @@
 <?php
-    //access file connection
     include('connection.php');
-
-    #Retrieve data of design set by garage from database
+    require_once __DIR__ . '/assets/ui.php';
     $customize_sql = "SELECT * FROM customize";
-    $customize_execute = mysqli_query($conn, $customize_sql);
-    $customize = mysqli_fetch_array($customize_execute);
-
-    //close data base
+    $sql_execute = mysqli_query($conn, $customize_sql);
+    $customize = mysqli_fetch_array($sql_execute);
     mysqli_close($conn);
+    $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Login</title>
-    <link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" type="image/x-icon">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.min.js" integrity="sha384-0pUGZvbkm6XF6gxjEnlmuGrJXVbNuzT9qBBavbLwCsOGabYfZo0T0to5eqruptLy" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin sign in · <?= htmlspecialchars($customize['webtitle']) ?></title>
+    <link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)) ?>" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-
-    <link href="https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,200..1000;1,200..1000&family=Raleway:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
-
-    <style>
-        body, h1, h2, h3, h4, h5, h6 {
-            font-family: "Mulish", sans-serif;
-        }
-        .hero {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow-y: auto;
-            min-height: auto;
-        }
-        .card {
-            width: 100%;
-            padding: 2rem;
-            max-width: 900px;
-        }
-        .img-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        .img-container img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dcss.css">
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <script src="assets/js/dcss.js" defer></script>
 </head>
+<body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
+<div class="auth">
+    <aside class="auth-visual">
+        <div class="bg" style="background-image:url('<?= htmlspecialchars(substr($customize['banner'] ?? '', 3)) ?>')"></div>
+        <div class="shade"></div>
+        <div class="brandline">
+            <img src="<?= htmlspecialchars(substr($customize['logo'], 3)) ?>" alt="">
+            <span><?= htmlspecialchars($customize['webtitle']) ?></span>
+        </div>
+        <blockquote>
+            <h2>Run the workshop.<br>One console.</h2>
+            <p>Bookings, service jobs, pricing and storefront settings — everything the garage needs, in one view.</p>
+        </blockquote>
+        <div class="foot">
+            <div><b>Admin</b>Console access</div>
+            <div><b>OTP</b>Two-step sign in</div>
+            <div><b><?= htmlspecialchars($customize['garage_email']) ?></b>Support</div>
+        </div>
+    </aside>
 
-<body class="w3-<?php echo $customize['colour']; ?>">
+    <main class="auth-panel">
+        <div class="auth-form">
+            <a class="auth-back" href="index.php"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Back to website</a>
+            <div class="head">
+                <span class="auth-badge"><i data-lucide="key-round" style="width:13px;height:13px"></i> Workshop admin</span>
+                <h1 style="margin-top:12px">Admin sign in</h1>
+                <p>Enter your credentials. We will email a one-time code.</p>
+            </div>
 
-    <section class="hero is-fullheight" data-aos="fade-down" data-aos-duration="700" data-aos-easing="ease-in-out-sine">
-        <div class="w3-half">
-            <div class="w3-container w3-white w3-round-large w3-card w3-padding">
-                <div class="w3-row">
-                    <!-- Logo Section -->
-                    <div class="w3-half">
-                        <div class="w3-container">
-                            <div class="w3-display-container img-container" style="height:300px;">
-                                <img src="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" class="centered-img" alt="Logo">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Form Section -->
-                    <div class="w3-half" data-aos="fade-down" data-aos-duration="900" data-aos-easing="ease-in-out-sine">
-                        <form action="send-otp-admin-auth.php" method="post" class="needs-validation card" novalidate>
-                            <section class="section">
-                                <h2 class="title">Login as Admin</h2>
-                                <marquee class="subtitle">Authorized User Access Only! Keep your information private and confidential.</marquee>
-                            </section>
-
-                            <!-- Email Input Field -->
-                            <div class="field">
-                                <div class="control has-icons-left">
-                                    <input class="input" type="email" name="email" placeholder="Email" required>
-                                    <span class="icon is-left">
-                                        <i class="fas fa-envelope"></i>
-                                    </span>
-                                    <div class="invalid-feedback">
-                                        Please provide a valid email.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Password Input Field -->
-                            <div class="field">
-                                <div class="control has-icons-left">
-                                    <input class="input" type="password" name="pass" placeholder="Password" required>
-                                    <span class="icon is-left">
-                                        <i class="fas fa-lock"></i>
-                                    </span>
-                                    <div class="invalid-feedback">
-                                        Please provide a valid password.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Buttons -->
-                            <div class="buttons">
-                                <a class="button is-ghost" href="forgotpassword-admin.php">Forget Password?</a>
-                                <input class="button is-success is-outlined is-fullwidth" type="submit" name="login" value="Login">
-                            </div>
-                        </form>
+            <form action="send-otp-admin-auth.php" method="post">
+                <div class="field">
+                    <label for="email">Admin email</label>
+                    <div class="field-icon">
+                        <i data-lucide="mail"></i>
+                        <input id="email" type="email" name="email" placeholder="admin@workshop.com" autocomplete="email" required>
                     </div>
                 </div>
-            </div>
-        </div>
-    </section>
+                <div class="field">
+                    <label for="pass">Password</label>
+                    <div class="field-icon" style="position:relative">
+                        <i data-lucide="lock"></i>
+                        <input id="pass" type="password" name="pass" placeholder="Your password" autocomplete="current-password" required style="padding-right:44px">
+                        <button type="button" data-pw-toggle="pass" aria-label="Show password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;padding:6px;cursor:pointer;color:var(--ink-3);display:grid;place-items:center">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="row-between" style="margin-top:-2px">
+                    <span class="small muted">Two-step verification is on</span>
+                    <a class="link small" href="forgotpassword-admin.php">Forgot password?</a>
+                </div>
+                <button class="btn btn-primary btn-lg btn-block" type="submit" name="login">Continue</button>
+            </form>
 
+            <p class="alt"><a class="link" href="login.php">← Customer sign in</a></p>
+        </div>
+    </main>
+</div>
 </body>
 </html>
-
-<!-- JavaScript for form validation and AOS initialization -->
-<script>
-    (() => {
-        'use strict';
-
-        // Fetch all forms we want to apply custom Bootstrap validation styles to
-        const forms = document.querySelectorAll('.needs-validation');
-
-        // Loop over them and prevent submission if validation fails
-        Array.from(forms).forEach(form => {
-            form.addEventListener('submit', event => {
-                if (!form.checkValidity()) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-
-                form.classList.add('was-validated');
-            }, false);
-        });
-    })();
-
-    // Initialize AOS library
-    AOS.init();
-</script>

@@ -2,186 +2,159 @@
     include('header.php');
     unset($_SESSION['car_selected']);
     unset($_SESSION['service_selected']);
-    
 
-    $id = $_SESSION['customerID'];
+    $id = (int) $_SESSION['customerID'];
 
-    $vehicle_sql = "SELECT * FROM car where customerID = $id";
+    $vehicle_sql = "SELECT * FROM car WHERE customerID = $id";
     $vehicle_execute = mysqli_query($conn, $vehicle_sql);
+    $vehicle_count = mysqli_num_rows($vehicle_execute);
 
+    $upcoming_sql = "
+        SELECT car.model, car.brand, car.mac_year, car.plate_number,
+               services.service_name, booking.pay_amount, booking.booking_time,
+               booking.booking_date, booking.status
+        FROM booking
+        INNER JOIN car ON booking.carID = car.carID
+        INNER JOIN services ON booking.servicesID = services.servicesID
+        WHERE booking.status IN ('Book Successful','Pending Service','In Progress Service')
+          AND booking.customerID = $id
+        ORDER BY booking.booking_date ASC, booking.booking_time ASC";
+    $upcoming = mysqli_query($conn, $upcoming_sql);
+    $upcoming_count = mysqli_num_rows($upcoming);
+
+    $done_sql = "SELECT COUNT(*) AS c FROM booking WHERE customerID = $id AND status IN ('Available for Pickup','Completed','Done')";
+    $done_count = (int) mysqli_fetch_assoc(mysqli_query($conn, $done_sql))['c'];
 ?>
 
-<!-- Page Content -->
-<div style="margin-left:235px; display:none;" id="side2" class="w3-main w3-animate-bottom">
-    <div class="w3-container">
-        <div class="w3-round-large w3-margin w3-container w3-padding w3-card w3-<?php echo $customize['colour']; ?>">
-            <div class="w3-row">
-                <div class="w3-half">
-                    <h3><button class="w3-button w3-margin w3-round-large w3-border w3-large w3-left w3-hide-large" onclick="sideOpen()">&#9776;</button>Welcome to <?php echo $customize['webtitle'].", ".$users['fname']; ?></h3>
-                </div>
-                <div class="w3-half">
-                    <div class="w3-container">
-                    </div>
-                </div>
-            </div>
-        </div>
-    
-        <div class="w3-margin w3-white w3-container w3-border w3-round-large w3-padding w3-card-2">
-            <div class="w3-content w3-padding w3-section w3-margin-bottom" style="max-width: 1800px;">
-                <img class="mySlides" src="<?= htmlspecialchars($customize['ads_banner1']); ?>" style="width:100%; height:280px;">
-                <img class="mySlides" src="<?= htmlspecialchars($customize['ads_banner2']); ?>" style="width:100%; height:280px;">
-                <img class="mySlides" src="<?= htmlspecialchars($customize['ads_banner3']); ?>" style="width:100%; height:280px;">
-            </div>
+<div class="page-head">
+    <div>
+        <h1>Good to see you, <?= htmlspecialchars($users['fname']) ?>.</h1>
+        <p>Here is what is happening with your cars and bookings.</p>
+    </div>
+    <div class="actions">
+        <a class="btn btn-primary" href="booking_type.php"><i data-lucide="calendar-plus"></i> Book a service</a>
+    </div>
+</div>
 
-            <!--Upcomming Booking List -->
-            <div class="w3-container w3-border w3-round w3-margin w3-padding">
-                <div class="w3-border-bottom w3-margin-bottom"><h3>Up Comming Booking</h3></div>
-                <table id="studentsTable" width='100%' class='display w3-border'>
+<div class="kpi-grid" style="margin-bottom:18px">
+    <div class="kpi">
+        <div class="k"><span>Upcoming bookings</span><i data-lucide="calendar-clock"></i></div>
+        <div class="v"><?= $upcoming_count ?></div>
+        <div class="s">Scheduled or in the workshop</div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Vehicles</span><i data-lucide="car"></i></div>
+        <div class="v"><?= $vehicle_count ?></div>
+        <div class="s"><a class="link" href="vehicle_list.php">Manage vehicles</a></div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Services completed</span><i data-lucide="check-check"></i></div>
+        <div class="v"><?= $done_count ?></div>
+        <div class="s">Collected and closed jobs</div>
+    </div>
+    <div class="kpi">
+        <div class="k"><span>Workshop</span><i data-lucide="phone"></i></div>
+        <div class="v" style="font-size:19px;letter-spacing:-.01em"><?= htmlspecialchars($customize['garage_phone']) ?></div>
+        <div class="s">Mon–Sat, 9:00am – 5:00pm</div>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.55fr 1fr;gap:18px" class="home-split">
+    <section class="card">
+        <div class="card-head">
+            <h2>Upcoming bookings</h2>
+            <a class="link small" href="current-booking-record.php">View all</a>
+        </div>
+        <?php if ($upcoming_count === 0): ?>
+            <div class="empty">
+                <div class="glyph"><i data-lucide="calendar-plus"></i></div>
+                <h3>No bookings yet</h3>
+                <p>Pick a service and a slot — it takes about two minutes.</p>
+                <a class="btn btn-primary" href="booking_type.php">Book a service</a>
+            </div>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table class="table">
                     <thead>
-                        <tr class='w3-<?php echo $customize['colour']; ?>'>
-                            <th>Plate Number</th>
-                            <th>Brand & Model</th>
-                            <th>Services</th>
-                            <th>Deposit Paid (RM)</th>
-                            <th>Time</th>
-                            <th>Date</th>
-                            <th>Status</th>
-                        </tr>
+                        <tr><th>Service</th><th>Vehicle</th><th>Date</th><th>Status</th></tr>
                     </thead>
                     <tbody>
-                        <?php
-                            $customerID = mysqli_real_escape_string($conn, $_SESSION['customerID']);
-                            # Query the booking list
-                            $query_bookinglist = "
-                            SELECT 
-                                car.model,
-                                car.brand,
-                                car.mac_year,
-                                car.plate_number, 
-                                services.service_name,
-                                booking.pay_amount, 
-                                booking.booking_time, 
-                                booking.booking_date, 
-                                booking.status,
-                                booking.customerID
-                            FROM booking
-                            INNER JOIN car ON booking.carID = car.carID
-                            INNER JOIN services ON booking.servicesID = services.servicesID
-                            WHERE (booking.status = 'Book Successful' OR booking.status = 'Pending Service' or booking.status = 'In Progress Service') 
-                            AND booking.customerID = '$customerID'";
-                            # Execute the query
-                            $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
-
-                            # Fill the data queried
-                            while($list = mysqli_fetch_array($execute_bookinglist))
-                            {
-                                echo"
-                                <tr>
-                                    <td>".$list['plate_number']."</td>
-                                    <td>".$list['brand']." ".$list['model']." ".$list['mac_year']."</td>
-                                    <td>".$list['service_name']."</td>
-                                    <td>".$list['pay_amount']."</td>
-                                    <td>".$list['booking_time']."</td>
-                                    <td>".$list['booking_date']."</td>
-                                    <td>".$list['status']."</td>
-                                </tr>";
-                            }
-                        ?>
+                        <?php $shown = 0; while ($row = mysqli_fetch_array($upcoming)): if ($shown++ >= 5) break; ?>
+                            <tr>
+                                <td>
+                                    <div class="cell-main"><?= htmlspecialchars($row['service_name']) ?></div>
+                                    <div class="small muted"><?= dcss_money($row['pay_amount']) ?> deposit</div>
+                                </td>
+                                <td>
+                                    <div class="cell-main"><?= htmlspecialchars($row['brand'] . ' ' . $row['model']) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($row['plate_number']) ?></div>
+                                </td>
+                                <td>
+                                    <div><?= htmlspecialchars($row['booking_date']) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($row['booking_time']) ?></div>
+                                </td>
+                                <td><span class="badge <?= dcss_status_class($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
+                            </tr>
+                        <?php endwhile; ?>
                     </tbody>
-                </table> 
+                </table>
             </div>
+        <?php endif; ?>
+    </section>
 
-            <div class="w3-row w3-border w3-round w3-margin">
-                <div class="w3-border-bottom w3-margin">
-                    <div class="w3-row">
-                        <div class="w3-half">
-                            <h3>Your Vehicle</h3>
-                        </div>
-                        <div class="w3-half">
-                            <div class="w3-container w3-right">
-                                <a class="w3-button w3-round-large w3-border w3-border-<?php echo $customize['colour']; ?>" href="vehicle_add.php">
-                                    <i class="material-icons w3-large">add</i> Add New Vehicle</a>
+    <div class="stack" style="gap:18px">
+        <?php if (!empty($customize['ads_banner1'])): ?>
+            <a class="card promo" href="booking_type.php" style="overflow:hidden;display:block">
+                <img src="<?= htmlspecialchars($customize['ads_banner1']) ?>" alt="Workshop promotion" width="1200" height="280" loading="lazy">
+                <div class="card-body" style="padding:16px 18px">
+                    <div class="strong">Service reminder</div>
+                    <p class="small muted" style="margin-top:4px">Keep your car on schedule — book the next maintenance slot.</p>
+                </div>
+            </a>
+        <?php endif; ?>
+
+        <div class="card">
+            <div class="card-head"><h2>Your vehicles</h2><a class="link small" href="vehicle_add.php">Add</a></div>
+            <?php if ($vehicle_count === 0): ?>
+                <div class="empty" style="padding:34px 20px">
+                    <div class="glyph"><i data-lucide="car"></i></div>
+                    <h3>No cars registered</h3>
+                    <p>Add a vehicle to start booking services.</p>
+                    <a class="btn btn-primary btn-sm" href="vehicle_add.php">Add vehicle</a>
+                </div>
+            <?php else: ?>
+                <div class="list">
+                    <?php mysqli_data_seek($vehicle_execute, 0); while ($vehicle = mysqli_fetch_assoc($vehicle_execute)): ?>
+                        <form action="booking_type.php" method="post" class="list-row" style="gap:12px">
+                            <img src="<?= htmlspecialchars($vehicle['image']) ?>" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:8px">
+                            <div class="grow">
+                                <div class="title"><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model']) ?></div>
+                                <div class="sub"><?= htmlspecialchars($vehicle['plate_number']) ?> · <?= htmlspecialchars($vehicle['mac_year']) ?></div>
                             </div>
-                        </div>
-                    </div>
+                            <input type="hidden" name="id" value="<?= htmlspecialchars($vehicle['carID']) ?>">
+                            <button class="btn btn-sm btn-soft" type="submit" name="book">Book</button>
+                        </form>
+                    <?php endwhile; ?>
                 </div>
-                <div class="w3-row">
-                    <div class="w3-quarter w3-container"></div>
-                    <div class="w3-half w3-round-large w3-margin ">
-                        
-                        <?php while($vehicle = mysqli_fetch_assoc($vehicle_execute)){ ?>
-                            <form action="booking_type.php" method="post">
-                                <input type="hidden" name="id" value="<?php echo htmlspecialchars($vehicle['carID']);?>">
-                                <div class="w3-container w3-margin">
-                                    <div class="w3-half">
-                                        <div class="w3-container w3-padding">
-                                            <img class='w3-round' src="<?= htmlspecialchars($vehicle['image']); ?>" alt="Your Vehicle Image" style='width:100%; height:160px;'>
-                                        </div>
-                                    </div>
-                                    <div class="w3-half">
-                                        <div class="w3-container w3-padding w3-center">
-                                            <h4><?php echo htmlspecialchars($vehicle['plate_number']);?></h4>
-                                            <?php echo htmlspecialchars($vehicle['brand']." ".$vehicle['model']." ".$vehicle['mac_year']);?><br><br>
-                                            <button class="w3-button w3-margin-bottom w3-round w3-<?php echo htmlspecialchars($customize['colour']); ?>" type="submit" name="book">
-                                                Book a Service
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </form>
-                        <?php };?>
-                    </div>
-                    <div class="w3-quarter w3-container"></div>
-                </div>
-            </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
+
+</main>
+</div>
+</div>
+<?php
+    if (isset($_SESSION['message_error'])) {
+        echo "<script>Swal.fire({icon:'error',title:'Unsuccessful',text:'" . htmlspecialchars($_SESSION['message_error']) . "',confirmButtonText:'OK'});</script>";
+        unset($_SESSION['message_error'], $_SESSION['message_ok']);
+    } elseif (isset($_SESSION['message_ok'])) {
+        echo "<script>Swal.fire({icon:'success',title:'Successful',text:'" . htmlspecialchars($_SESSION['message_ok']) . "',confirmButtonText:'OK'});</script>";
+        unset($_SESSION['message_error'], $_SESSION['message_ok']);
+    } else {
+        unset($_SESSION['message_error'], $_SESSION['message_ok']);
+    }
+    mysqli_close($conn);
+?>
 </body>
 </html>
-<?php 
-    if (isset($_SESSION['message_error'])){
-        echo"<script>
-        Swal.fire({
-            icon: 'error',
-            title: 'Unsuccessful',
-            text: '".htmlspecialchars($_SESSION['message_error'])."',
-            confirmButtonText: 'OK' 
-        });
-        </script>";
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    } else if (isset($_SESSION['message_ok'])){
-        echo"<script>
-        Swal.fire({
-            icon: 'success',
-            title: 'Successful',
-            text: '".htmlspecialchars($_SESSION['message_ok'])."',
-            confirmButtonText: 'OK' 
-        });
-        </script>";
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    } else {
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    }
-    mysqli_close($conn); 
-?>
-
-<script>
-    var myIndex = 0;
-    carousel();
-
-    function carousel() {
-    var i;
-    var x = document.getElementsByClassName("mySlides");
-    for (i = 0; i < x.length; i++) {
-        x[i].style.display = "none";  
-    }
-    myIndex++;
-    if (myIndex > x.length) {myIndex = 1}    
-    x[myIndex-1].style.display = "block";  
-    setTimeout(carousel, 2000); // Change image every 2 seconds
-    }
-</script>

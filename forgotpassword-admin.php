@@ -1,291 +1,66 @@
-<!--Basic Login Page for customer-->
 <?php
-    //access file connection
     include('connection.php');
-
-    #Retrieve data of design set by garage from database
+    require_once __DIR__ . '/assets/ui.php';
     $customize_sql = "SELECT * FROM customize";
-    $customize_execute = mysqli_query($conn, $customize_sql);
-    $customize = mysqli_fetch_array($customize_execute);
-
-
-    //close data base
-    mysqli_close($conn);
+    $sql_execute = mysqli_query($conn, $customize_sql);
+    $customize = mysqli_fetch_array($sql_execute);
+    $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
+    $logo = htmlspecialchars(substr($customize['logo'], 3));
+    $banner = htmlspecialchars(substr($customize['banner'] ?? '', 3));
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" type="image/x-icon">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forgot Password</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin password reset · <?= htmlspecialchars($customize['webtitle']) ?></title>
+    <link rel="shortcut icon" href="<?= $logo ?>" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <!-- SweetAlert CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10/dist/sweetalert2.min.css">
-    
-    <style>
-        body, h1, h2, h3, h4, h5, h6 {
-            font-family: "Manrope", sans-serif;
-        } 
-        .hero {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 2rem;
-        }
-        .form-container {
-            width: 100%;
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        .card {
-            width: 100%;
-            padding: 2rem;
-            max-width: 900px;
-        }
-        .field {
-            margin-bottom: 1.5rem;
-        }
-        .input-field:hover label {
-            color: green;
-            transition: color 0.3s ease;
-        }
-        .input-field input:focus {
-            color: green;
-            border-color: green;
-        }
-        .input-field input:focus + label {
-            color: green;
-        }
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-        .section {
-            padding: 1.5rem 0;
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dcss.css">
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <script src="assets/js/dcss.js" defer></script>
 </head>
-<body class="w3-<?php echo $customize['colour']; ?>">
-    <section class="hero">
-        <div class="form-container">
-            <div class="w3-container w3-white w3-round w3-card w3-padding" data-aos="fade-up">
-                <form id="otpForm" action="otp-adm.php" method="post" class="card">
-                    <section class="section" data-aos="fade-up">
-                        <h2 class="title">Request OTP</h2>
-                        <p>Request OTP to verify the user</p>
-                    </section>
-                    <div class="field input-field" data-aos="fade-up">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" class="input" required>
-                    </div>
-                    <div class="buttons" data-aos="fade-up"> 
-                        <input type="submit" name="submit" class="button is-primary is-outlined" value="Request OTP">
-                    </div>
-                </form>
-            </div>
+<body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
+<div class="auth">
+    <aside class="auth-visual">
+        <div class="bg" style="background-image:url('<?= $banner ?>')"></div>
+        <div class="shade"></div>
+        <div class="brandline">
+            <img src="<?= $logo ?>" alt="">
+            <span><?= htmlspecialchars($customize['webtitle']) ?></span>
         </div>
-    </section>
-    
-    <!-- SweetAlert JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script>
-        // Initialize AOS
-        document.addEventListener('DOMContentLoaded', function() {
-            AOS.init({
-                once: true,
-                duration: 900,
-                easing: 'ease-in-out'
-            });
-        });
-
-        // Form submission handling
-        document.getElementById('otpForm').addEventListener('submit', function(e) {
-            Swal.fire({
-                title: 'Requesting OTP',
-                text: 'Please wait while we send the OTP to your email.',
-                icon: 'info',
-                allowOutsideClick: false,
-                showConfirmButton: false,
-                willOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-        });
-        document.getElementById('otpForm').addEventListener('submit', function(e) {
-            // Optional: Show SweetAlert confirmation before submitting
-            Swal.fire({
-                title: 'Requesting OTP',
-                text: 'Please wait while we send the OTP to your email.',
-                icon: 'info',
-                allowOutsideClick: false,
-                showConfirmButton: false,
-                willOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-        });
-    </script>
-    
-</body>
-</html><!--Basic Login Page for customer-->
-<?php
-    //access file connection
-    include('connection.php');
-
-    #Retrieve data of design set by garage from database
-    $customize_sql = "SELECT * FROM customize";
-    $customize_execute = mysqli_query($conn, $customize_sql);
-    $customize = mysqli_fetch_array($customize_execute);
-
-
-    //close data base
-    mysqli_close($conn);
-?>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<link rel="shortcut icon" href="<?= htmlspecialchars(substr($customize['logo'], 3)); ?>" type="image/x-icon">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Forgot Password</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-    <link rel="stylesheet" href="https://www.w3schools.com/w3css/4/w3.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <!-- SweetAlert CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@10/dist/sweetalert2.min.css">
-    
-    <style>
-        body, h1, h2, h3, h4, h5, h6 {
-            font-family: "Manrope", sans-serif;
-        } 
-        .hero {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 2rem;
-        }
-        .form-container {
-            width: 100%;
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        .card {
-            width: 100%;
-            padding: 2rem;
-            max-width: 900px;
-        }
-        .field {
-            margin-bottom: 1.5rem;
-        }
-        .input-field:hover label {
-            color: green;
-            transition: color 0.3s ease;
-        }
-        .input-field input:focus {
-            color: green;
-            border-color: green;
-        }
-        .input-field input:focus + label {
-            color: green;
-        }
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
-        }
-        .section {
-            padding: 1.5rem 0;
-        }
-    </style>
-</head>
-<body class="w3-<?php echo $customize['colour']; ?>">
-    <section class="hero">
-        <div class="form-container">
-            <div class="w3-container w3-white w3-round w3-card w3-padding" data-aos="fade-up">
-                <form id="otpForm" action="otp-adm.php" method="post" class="card">
-                    <section class="section" data-aos="fade-up">
-                        <h2 class="title">Request OTP</h2>
-                        <p>Request OTP to verify the user</p>
-                    </section>
-                    <div class="field input-field" data-aos="fade-up">
-                        <label for="email">Email</label>
-                        <input type="email" id="email" name="email" class="input" required>
-                    </div>
-                    <div class="buttons" data-aos="fade-up"> 
-                        <input type="submit" name="submit" class="button is-primary is-outlined" value="Request OTP">
-                    </div>
-                </form>
-            </div>
+        <blockquote>
+            <h2>Secure access<br>to the console.</h2>
+            <p>Admin passwords protect customer records and workshop operations. Reset takes two minutes.</p>
+        </blockquote>
+        <div class="foot">
+            <div><b>OTP</b>Verified reset</div>
+            <div><b><?= htmlspecialchars($customize['garage_email']) ?></b>Support</div>
         </div>
-    </section>
-    
-    <!-- SweetAlert JS -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@10"></script>
-    
-    <script>
-        // Initialize AOS
-        document.addEventListener('DOMContentLoaded', function() {
-            AOS.init({
-                once: true,
-                duration: 900,
-                easing: 'ease-in-out'
-            });
-        });
-
-        // Form submission handling
-        document.getElementById('otpForm').addEventListener('submit', function(e) {
-            Swal.fire({
-                title: 'Requesting OTP',
-                text: 'Please wait while we send the OTP to your email.',
-                icon: 'info',
-                allowOutsideClick: false,
-                showConfirmButton: false,
-                willOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-        });
-        document.getElementById('otpForm').addEventListener('submit', function(e) {
-            // Optional: Show SweetAlert confirmation before submitting
-            Swal.fire({
-                title: 'Requesting OTP',
-                text: 'Please wait while we send the OTP to your email.',
-                icon: 'info',
-                allowOutsideClick: false,
-                showConfirmButton: false,
-                willOpen: () => {
-                    Swal.showLoading();
-                }
-            });
-        });
-    </script>
-    
+    </aside>
+    <main class="auth-panel">
+        <div class="auth-form">
+            <a class="auth-back" href="login-admin.php"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Back to admin sign in</a>
+            <div class="head">
+                <span class="auth-badge"><i data-lucide="shield-alert" style="width:13px;height:13px"></i> Admin recovery</span>
+                <h1 style="margin-top:12px">Reset admin password</h1>
+                <p>Enter your admin email to receive a one-time code.</p>
+            </div>
+            <form action="otp-adm.php" method="post">
+                <div class="field">
+                    <label for="email">Admin email</label>
+                    <div class="field-icon">
+                        <i data-lucide="mail"></i>
+                        <input id="email" type="email" name="email" placeholder="admin@workshop.com" autocomplete="email" required>
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-lg btn-block" type="submit" name="submit">Send one-time code</button>
+            </form>
+            <p class="alt"><a class="link" href="login-admin.php">Cancel and return to sign in</a></p>
+        </div>
+    </main>
+</div>
 </body>
 </html>

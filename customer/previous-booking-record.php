@@ -1,118 +1,62 @@
 <?php
     include('header.php');
+    $customerID = (int) $_SESSION['customerID'];
+    $sql = "
+        SELECT booking.bookingID, booking.pay_amount, booking.booking_date, booking.booking_time, booking.status,
+               car.plate_number, car.brand, car.model, car.mac_year, services.service_name
+        FROM booking
+        INNER JOIN car ON booking.carID = car.carID
+        INNER JOIN services ON booking.servicesID = services.servicesID
+        WHERE booking.status IN ('Available for Pickup','Completed','Done')
+          AND booking.customerID = $customerID
+        ORDER BY booking.booking_date DESC";
+    $rows = mysqli_query($conn, $sql);
+    $count = mysqli_num_rows($rows);
 ?>
 
-    <!-- Page Content -->
-    <div style="margin-left:235px; display:none;" id="side2" class="w3-main w3-animate-bottom">
-        <div class="w3-container">
-            <div class="w3-round-large w3-margin w3-container w3-padding w3-card w3-<?php echo $customize['colour']; ?>">
-                <div class="w3-row">
-                    <div class="w3-half">
-                        <h3><button class="w3-button w3-round-large w3-border w3-large w3-left w3-hide-large" onclick="sideOpen()">&#9776;</button>Services Booking</h3>
-                        
-                    </div>
-                    <div class="w3-half">
-                        <div class="w3-container w3-right">
-                            <h5>Welcome, <?php echo $users['fname']; ?></h5>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="w3-margin w3-white w3-container w3-border w3-round w3-padding w3-card-2">
-                <!--Booking-->
-                <div class="w3-container item"> 
-                    <!--Upcoming booking List -->
-                    <div class="w3-row">
-                        <div class="w3-third w3-margin-bottom">
-                            <h2>Previous Booking</h2>
-                        </div>
-                    </div>
-                    
-                    <table id="studentsTable" width='100%' class='display w3-border'>
-                        <thead>
-                            <tr class='w3-<?php echo $customize['colour']; ?>'>
-                                <th>Plate Number</th>
-                                <th>Brand & Model</th>
-                                <th>Services</th>
-                                <th>Deposit Paid (RM)</th>
-                                <th>Time</th>
-                                <th>Date</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php
-                                $customerID = mysqli_real_escape_string($conn, $_SESSION['customerID']);
-                                # Query the booking list
-                                $query_bookinglist = "
-                                SELECT 
-                                    car.model,
-                                    car.brand,
-                                    car.mac_year,
-                                    car.plate_number, 
-                                    services.service_name, 
-                                    booking.pay_amount, 
-                                    booking.booking_time, 
-                                    booking.booking_date, 
-                                    booking.status
-                                FROM booking
-                                INNER JOIN car ON booking.carID = car.carID
-                                INNER JOIN services ON booking.servicesID = services.servicesID
-                                WHERE booking.status = 'Available for Pickup' AND booking.customerID = $customerID";
-                                # Execute the query
-                                $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
-
-                                # Fill the data queried
-                                while($list = mysqli_fetch_array($execute_bookinglist))
-                                {
-                                    echo"
-                                    <tr>
-                                        <td>".$list['plate_number']."</td>
-                                        <td>".$list['brand']." ".$list['model']." ".$list['mac_year']."</td>
-                                        <td>".$list['service_name']."</td>
-                                        <td>".$list['pay_amount']."</td>
-                                        <td>".$list['booking_time']."</td>
-                                        <td>".$list['booking_date']."</td>
-                                        <td>".$list['status']."</td>
-                                    </tr>";
-                                }
-                            ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+<div class="page-head">
+    <div>
+        <h1>Previous bookings</h1>
+        <p>Jobs the workshop has finished and released.</p>
     </div>
+</div>
+
+<section class="card">
+    <?php if ($count === 0): ?>
+        <div class="empty">
+            <div class="glyph"><i data-lucide="history"></i></div>
+            <h3>No history yet</h3>
+            <p>Completed services will be listed here for your records.</p>
+        </div>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th>Service</th><th>Vehicle</th><th>Date</th><th>Time</th><th class="num">Paid</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    <?php while ($row = mysqli_fetch_array($rows)): ?>
+                        <tr>
+                            <td class="cell-main"><?= htmlspecialchars($row['service_name']) ?></td>
+                            <td>
+                                <div><?= htmlspecialchars($row['brand'] . ' ' . $row['model'] . ' ' . $row['mac_year']) ?></div>
+                                <div class="small muted"><?= htmlspecialchars($row['plate_number']) ?></div>
+                            </td>
+                            <td><?= htmlspecialchars($row['booking_date']) ?></td>
+                            <td class="small"><?= htmlspecialchars($row['booking_time']) ?></td>
+                            <td class="num"><?= dcss_money($row['pay_amount']) ?></td>
+                            <td><span class="badge <?= dcss_status_class($row['status']) ?>"><?= htmlspecialchars($row['status']) ?></span></td>
+                        </tr>
+                    <?php endwhile; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+
+</main>
+</div>
+</div>
+<?php mysqli_close($conn); ?>
 </body>
 </html>
-
-<?php 
-    if (isset($_SESSION['message_error'])){
-        echo"<script>
-        Swal.fire({
-            icon: 'error',
-            title: 'Unsuccessful',
-            text: '".htmlspecialchars($_SESSION['message_error'])."',
-            confirmButtonText: 'OK' 
-        });
-        </script>";
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    } else if (isset($_SESSION['message_ok'])){
-        echo"<script>
-        Swal.fire({
-            icon: 'success',
-            title: 'Successful',
-            text: '".htmlspecialchars($_SESSION['message_ok'])."',
-            confirmButtonText: 'OK' 
-        });
-        </script>";
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    } else {
-        unset($_SESSION['message_error']);
-        unset($_SESSION['message_ok']);
-    }
-    mysqli_close($conn); 
-?>
