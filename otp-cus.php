@@ -1,95 +1,51 @@
 <?php
+/**
+ * Issues a password-reset code to a customer.
+ *
+ * The code is never returned in the response: it goes out by email, or to the
+ * error log when SMTP is not configured. The reply is identical whether or not
+ * the address exists, so this cannot be used to enumerate accounts.
+ */
 require_once __DIR__ . '/assets/security.php';
 require_once __DIR__ . '/assets/otp.php';
+require_once __DIR__ . '/assets/mail.php';
 dcss_session_start();
-include "connection.php"; // Include your database connection file
+include "connection.php";
 
-require 'vendor/autoload.php'; // Include PHPMailer autoload file
-
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
-// Check if the email is set in the POST request
-if (isset($_POST['email'])) {
-    $email = mysqli_real_escape_string($conn, $_POST['email']);
-
-    // Validate the email format
-    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-
-        // Check if the email exists in the database
-        $stmt_check = mysqli_prepare($conn, "SELECT email FROM customer WHERE email = ?");
-        mysqli_stmt_bind_param($stmt_check, "s", $email);
-        mysqli_stmt_execute($stmt_check);
-        mysqli_stmt_store_result($stmt_check);
-
-        if (mysqli_stmt_num_rows($stmt_check) > 0) {
-
-            // Random, single-use, 10 minutes — see assets/otp.php.
-            $otp = dcss_issue_otp($conn, 'customer', $email);
-
-            if ($otp !== null) {
-
-                // TODO: Send the OTP to the user's email address using PHPMailer or other email library
-                echo"<script>
-                        alert('Your OTP Password is ".$otp."');
-                        window.location.href = 'verify-otp-cus.php?email=" . urlencode($email) ."';
-                    </script>";
-                /* <-- Please remove it if email enabled.
-                $mail = new PHPMailer(true);
-                try {
-                    // SMTP settings
-                    $mail->isSMTP();
-                    $mail->Host = getenv('DCSS_SMTP_HOST') ?: '';
-                    $mail->SMTPAuth = true;
-                    $mail->Username = getenv('DCSS_SMTP_USER') ?: '';
-                    $mail->Password = getenv('DCSS_SMTP_PASS') ?: '';
-                    $mail->SMTPSecure = 'tls';
-                    $mail->Port = 587;
-
-                    // Email content
-                    $mail->setFrom(getenv('DCSS_SMTP_FROM') ?: getenv('DCSS_SMTP_USER'), $customize['webtitle']);
-                    $mail->addAddress($email); // Recipient email
-                    $mail->Subject = 'Your OTP Code';
-                    $mail->Body = "Your OTP code is: $otp";
-
-                    // Send email
-                    $mail->send();
-
-                    // Redirect to the change password page with a success message
-                    header("Location: verify-otp-cus.php?email=" . urlencode($email));
-                    exit();
-                } catch (Exception $e) {
-                    die("<script>
-                            alert('Failed to send OTP email. Error: {$mail->ErrorInfo}');
-                            window.location.href='login.php';
-                        </script>");
-                }*/
-            } else {
-                die("<script>
-                        alert('Failed to store OTP. Please try again.');
-                        window.location.href='login.php';
-                    </script>");
-            }
-        } else {
-            // Email does not exist in the database
-            die("<script>
-                    alert('Email not found. Please try again.');
-                    window.history.back();
-                </script>");
-        }
-    } else {
-        die("<script>
-                alert('Invalid email format.');
-                window.location.href='login.php';
-            </script>");
-    }
-} else {
-    die("<script>
-            alert('Email is required.');
-            window.location.href='login.php';
-        </script>");
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: forgotpassword.php');
+    exit;
+}
+if (!dcss_csrf_verify()) {
+    die("<script>alert('Your session expired. Please try again.');
+    window.location.href='forgotpassword.php';</script>");
+}
+if (!dcss_login_allowed()) {
+    die("<script>alert('Too many requests. Try again in 15 minutes.');
+    window.location.href='forgotpassword.php';</script>");
 }
 
-// Close the database connection
-mysqli_close($conn);
-?>
+$email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
+
+// Count the attempt before responding, successful or not.
+dcss_login_failed();
+
+if ($email !== false) {
+    $stmt = mysqli_prepare($conn, "SELECT customerID FROM customer WHERE email = ? LIMIT 1");
+    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_execute($stmt);
+    $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+    if ($exists) {
+        $otp = dcss_issue_otp($conn, 'customer', $email);
+        if ($otp !== null) {
+            dcss_send_otp_email($conn, $email, $otp, 'Your password reset code');
+        }
+    }
+}
+
+// Same message either way.
+echo "<script>
+        alert('If that address is registered, a code is on its way.');
+        window.location.href = 'verify-otp-cus.php?email=" . urlencode((string) $email) . "';
+      </script>";

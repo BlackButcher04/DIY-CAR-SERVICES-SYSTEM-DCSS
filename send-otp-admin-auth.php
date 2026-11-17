@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/assets/security.php';
 require_once __DIR__ . '/assets/otp.php';
+require_once __DIR__ . '/assets/mail.php';
 dcss_session_start();
 include "connection.php"; // Include your database connection file
 
@@ -46,9 +47,11 @@ if (isset($_POST['email'])) {
                 // Carry the verified address in the session, never in the URL.
                 $_SESSION['admin_otp_email'] = $email;
 
-                // This Section send OTP without email. Please refer OTP on database or Popup Message send
+                // The code goes out by email only. Printing it in the response
+                // would hand it to anyone who can reach this endpoint.
+                dcss_send_otp_email($conn, $email, $otp, 'Your admin sign-in code');
+
                 echo"<script>
-                        alert('Your OTP Password is ".$otp."');
                         window.location.href = 'receive-otp-admin-auth.php';
                     </script>";
                 

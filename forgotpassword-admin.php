@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/assets/security.php';
+    dcss_session_start();
     include('connection.php');
     require_once __DIR__ . '/assets/ui.php';
     $customize_sql = "SELECT * FROM customize";
@@ -49,6 +51,7 @@
                 <p>Enter your admin email to receive a one-time code.</p>
             </div>
             <form action="otp-adm.php" method="post">
+                <?= dcss_csrf_field() ?>
                 <div class="field">
                     <label for="email">Admin email</label>
                     <div class="field-icon">
