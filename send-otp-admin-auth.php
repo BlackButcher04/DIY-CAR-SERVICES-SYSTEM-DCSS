@@ -32,9 +32,10 @@ if (isset($_POST['email'])) {
     // Validate the email format
     if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
-        // Take the IP budget before touching the credential check, so this
-        // path is no easier to grind than the reset flow.
-        if (!dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 10, 900, 900)) {
+        // Grinding budget, scoped per (address, IP): a run of guesses against
+        // one admin cannot lock out the others on the same egress.
+        $grind = 'otp:signin:fail:' . dcss_client_ip() . ':' . $email;
+        if (!dcss_login_allowed() || !dcss_rate_limit($conn, $grind, 10, 900, 900)) {
             die("<script>alert('Too many attempts. Try again in 15 minutes.');
             window.location.href='login-admin.php';</script>");
         }
@@ -47,7 +48,6 @@ if (isset($_POST['email'])) {
         $admin_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
 
         if (!$admin_row || !password_verify($pass, $admin_row['pass'])) {
-            // Count the bad guess against the session throttle as well.
             dcss_login_failed();
             die("<script>alert('Invalid email or password.');
             window.location.href='login-admin.php';</script>");

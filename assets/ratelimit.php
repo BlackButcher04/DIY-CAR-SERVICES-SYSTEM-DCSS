@@ -26,19 +26,27 @@ function dcss_rate_limit(mysqli $conn, string $bucket, int $maxHits, int $window
     mysqli_stmt_execute($seed);
     mysqli_stmt_close($seed);
 
-    // One statement decides everything, then we read the post-state back.
-    // Wrapped in a transaction with a row lock so the value we read is the one
-    // this request produced.
+    // One statement decides everything. MySQL evaluates SET left to right, so
+    // hits is rolled first and locked_until then reads that *new* value —
+    // deriving the lock from the pre-roll count re-locked a user who had just
+    // finished their cooldown, every time.
+    //
+    // Evaluated in this order:
+    //   1. hits: 1 if the window lapsed, else +1
+    //   2. window_start: reset when it lapsed (reads the same condition)
+    //   3. locked_until: lock when over budget, keep an active lock, else clear
     mysqli_begin_transaction($conn);
 
     $stmt = mysqli_prepare($conn,
         "UPDATE otp_throttle
-            SET locked_until = IF(hits + 1 > ?, DATE_ADD(NOW(), INTERVAL ? SECOND), locked_until),
-                hits = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), 1, hits + 1),
-                window_start = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), NOW(), window_start)
+            SET hits = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), 1, hits + 1),
+                window_start = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), NOW(), window_start),
+                locked_until = IF(hits > ?,
+                                  DATE_ADD(NOW(), INTERVAL ? SECOND),
+                                  IF(locked_until > NOW(), locked_until, NULL))
           WHERE bucket = ?"
     );
-    mysqli_stmt_bind_param($stmt, "iiiis", $maxHits, $lockout, $window, $window, $bucket);
+    mysqli_stmt_bind_param($stmt, "iiiis", $window, $window, $maxHits, $lockout, $bucket);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 

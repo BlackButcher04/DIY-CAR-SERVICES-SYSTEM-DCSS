@@ -34,8 +34,10 @@ if (!dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword-admin.php';</script>");
 }
+// Keyed by caller too: a stranger must not be able to spend the
+// budget for an address and deny its owner their reset.
 $maySend = $email !== false
-    && dcss_rate_limit($conn, 'otp:adm:email:' . $email, 3, 900, 900);
+    && dcss_rate_limit($conn, 'otp:adm:email:' . $email . ':ip:' . dcss_client_ip(), 3, 900, 900);
 
 dcss_login_failed();
 

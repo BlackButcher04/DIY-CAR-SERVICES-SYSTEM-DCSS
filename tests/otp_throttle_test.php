@@ -72,5 +72,23 @@ check('after expiry the budget resets', dcss_consume_otp($conn, 'admin', $email,
 
 mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
 
+echo "\nCooldown expiry does not re-lock\n";
+
+// A user who served their lockout and comes back must be let through. Deriving
+// the lockout from the pre-roll count used to lock them again immediately.
+$b2 = 'test:cooldown:' . bin2hex(random_bytes(4));
+mysqli_query($conn, "DELETE FROM otp_throttle WHERE bucket = '$b2'");
+for ($i = 0; $i < 4; $i++) { dcss_rate_limit($conn, $b2, 3, 900, 900); } // now locked
+check('locked after exceeding the budget', !dcss_rate_limit($conn, $b2, 3, 900, 900));
+
+// Rewind the window so both the window and the lockout have expired.
+mysqli_query($conn, "UPDATE otp_throttle
+                        SET window_start = DATE_SUB(NOW(), INTERVAL 1 DAY),
+                            locked_until = DATE_SUB(NOW(), INTERVAL 1 MINUTE)
+                      WHERE bucket = '$b2'");
+check('allowed again once the cooldown lapses', dcss_rate_limit($conn, $b2, 3, 900, 900));
+
+mysqli_query($conn, "DELETE FROM otp_throttle WHERE bucket = '$b2'");
+
 echo "\n" . ($failures === 0 ? "All checks passed.\n" : "$failures check(s) failed.\n");
 exit($failures === 0 ? 0 : 1);
