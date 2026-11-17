@@ -46,6 +46,17 @@
   ready(function () {
     // Icons are inlined server-side (assets/icons.php); nothing to hydrate.
 
+    // Entrance. .m-enter is the hidden state; it is added now and removed on
+    // the next frame, and that removal is what runs the fade. No JS means the
+    // class is never added, so the heading is visible from first paint.
+    var heads = document.querySelectorAll(".page .page-head");
+    for (var i = 0; i < heads.length; i++) heads[i].classList.add("m-enter");
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        for (var j = 0; j < heads.length; j++) heads[j].classList.remove("m-enter");
+      });
+    });
+
     // Theme: reflect the current state on the button, and toggle on click.
     window.dcss.setTheme(
       document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"

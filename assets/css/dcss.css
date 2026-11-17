@@ -518,3 +518,67 @@ table.dataTable thead th.sorting_desc::after { content:" ↓"; color:var(--ink);
 :root[data-theme="dark"] .theme-toggle .theme-icon-dark { display:block !important; }
 :root:not([data-theme="dark"]) .theme-toggle .theme-icon-dark { display:none !important; }
 :root:not([data-theme="dark"]) .theme-toggle .theme-icon-light { display:block !important; }
+
+/* ==========================================================================
+   Motion language — springs + short tweens, pure CSS, no new dependency.
+   Transform/opacity only. Interruptible (transitions, not looping keyframes).
+   The colour/shadow transitions restated on .btn are the pre-existing
+   line-108 values, kept because `transition` is a single shorthand.
+   ========================================================================== */
+:root {
+  --m-out:cubic-bezier(.22,1,.36,1);     /* strong ease-out, short tween */
+  --m-spring:cubic-bezier(.2,1.4,.3,1);  /* small overshoot, spring settle */
+  --m-fast:120ms; --m-base:200ms; --m-drawer:340ms;
+}
+
+/* Drawer. assets/js/dcss.js toggles .is-open / .is-on; the old
+   body.side-open rules below never matched anything PHP emits. */
+@media (max-width:900px) {
+  .sidebar { transform:translateX(-102%); transition:transform var(--m-drawer) var(--m-spring); }
+  .sidebar.is-open { transform:none; }
+  .scrim { opacity:0; pointer-events:none; transition:opacity var(--m-base) var(--m-out); }
+  .scrim.is-on { opacity:1; pointer-events:auto; }
+}
+
+/* box-shadow is deliberately absent: :focus-visible sets it, and including
+   it here would animate the keyboard focus ring over 140ms. */
+.btn { transition:background .14s ease, border-color .14s ease, color .14s ease, transform var(--m-fast) var(--m-out); }
+
+/* Pointer-only press feedback; keyboard activation never triggers it. */
+@media (hover:hover) and (pointer:fine) {
+  .btn:active:not(:focus-visible) { transform:scale(.97); }
+  .icon-btn { transition:transform var(--m-fast) var(--m-out); }
+  .icon-btn:active:not(:focus-visible) { transform:scale(.94); }
+}
+
+/* Entrance for the page heading.
+   A CSS transition animates FROM the state an element already has, so the
+   hidden state is applied by JS as a class on the heading and removed on the
+   next frame -- that removal is what runs the fade. A page with no JS never
+   gets the class, so the heading is visible from first paint. A keyframe
+   version of this painted it at opacity 0 for ~80ms on a cold load.
+   The descendant form covers the two admin pages that wrap .page-head in a
+   <form> (operations_settings.php, website_preferences.php). */
+.page .page-head { transition:opacity var(--m-base) var(--m-out), transform var(--m-base) var(--m-out); }
+.page .page-head.m-enter { opacity:0; transform:translateY(6px); }
+
+@media print {
+  .page .page-head { opacity:1 !important; transform:none !important; }
+  .page .page-head.m-enter { opacity:1 !important; transform:none !important; }
+  .btn, .icon-btn { transform:none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration:0s !important;
+    animation:none !important;
+    scroll-behavior:auto !important;
+  }
+  /* Zero-duration still snaps to the hover/active geometry; drop only those
+     decorative transforms. Static centring transforms stay intact. */
+  .svc:hover, .btn:active, .icon-btn:active { transform:none !important; }
+  /* The entrance is a transition from a hidden base state, so it must be
+     forced visible here rather than merely made instant. */
+  .page .page-head,
+  .page .page-head.m-enter { opacity:1 !important; transform:none !important; }
+}
