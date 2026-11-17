@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/assets/security.php';
+require_once __DIR__ . '/assets/otp.php';
+dcss_session_start();
 include "connection.php"; // Include your database connection file
 
 require 'vendor/autoload.php'; // Include PHPMailer autoload file
@@ -74,8 +77,6 @@ if (isset($_POST['email'])) {
                     window.history.back();
                 </script>");
         }
-        // Close the statement
-        mysqli_stmt_close($stmt);
     } else {
         die("<script>
                 alert('Invalid email format.');

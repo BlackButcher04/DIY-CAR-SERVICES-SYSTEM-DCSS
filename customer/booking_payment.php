@@ -1,6 +1,7 @@
 <?php
-  // start session
-  session_start();
+  // Hardened session + CSRF helpers must load before the guard below.
+  require_once __DIR__ . '/../assets/security.php';
+  dcss_session_start();
   include("../connection.php");
 
   dcss_require_post("booking_summary.php"); // POST + CSRF, or redirect back

@@ -35,9 +35,14 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
         return false;
     }
 
+    // Expiry is judged by the database clock: PHP and MySQL can sit in
+    // different timezones, and comparing across them made codes outlive
+    // their window.
     $stmt = mysqli_prepare(
         $conn,
-        "SELECT otp, otp_expires_at, otp_attempts FROM {$table} WHERE email = ? LIMIT 1"
+        "SELECT otp, otp_attempts,
+                (otp_expires_at IS NULL OR otp_expires_at < NOW()) AS expired
+           FROM {$table} WHERE email = ? LIMIT 1"
     );
     mysqli_stmt_bind_param($stmt, "s", $email);
     mysqli_stmt_execute($stmt);
@@ -47,7 +52,7 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
     if (!$row || empty($row['otp'])) {
         return false;
     }
-    if ($row['otp_expires_at'] === null || strtotime($row['otp_expires_at']) < time()) {
+    if ((int) $row['expired'] === 1) {
         return false;
     }
     if ((int) $row['otp_attempts'] >= $maxAttempts) {
