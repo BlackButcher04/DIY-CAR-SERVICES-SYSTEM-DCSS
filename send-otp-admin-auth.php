@@ -32,10 +32,14 @@ if (isset($_POST['email'])) {
     // Validate the email format
     if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
-        // Grinding budget, scoped per (address, IP): a run of guesses against
-        // one admin cannot lock out the others on the same egress.
+        // Two budgets plus the session throttle, all must allow:
+        //   - IP-wide, so one host cannot spray many accounts
+        //   - per (address, IP), so guesses at one account cannot lock out
+        //     other admins sharing an egress
         $grind = 'otp:signin:fail:' . dcss_client_ip() . ':' . $email;
-        if (!dcss_login_allowed() || !dcss_rate_limit($conn, $grind, 10, 900, 900)) {
+        if (!dcss_login_allowed()
+            || !dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 30, 900, 900)
+            || !dcss_rate_limit($conn, $grind, 10, 900, 900)) {
             die("<script>alert('Too many attempts. Try again in 15 minutes.');
             window.location.href='login-admin.php';</script>");
         }

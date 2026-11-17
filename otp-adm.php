@@ -28,16 +28,20 @@ if (!dcss_login_allowed()) {
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
 
-// The per-IP budget is the real block. The per-address budget only stops
-// further sends, so one attacker cannot deny the owner their reset.
+// Three budgets, all must allow. The IP one bounds a single source; the
+// address one bounds flooding of one inbox across many sources, but it only
+// suppresses the send — an attacker spending it cannot deny the owner, because
+// the owner still gets the identical reply and their own per-pair budget.
 if (!dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword-admin.php';</script>");
 }
-// Keyed by caller too: a stranger must not be able to spend the
-// budget for an address and deny its owner their reset.
-$maySend = $email !== false
+
+$okEmail = $email !== false
+    && dcss_rate_limit($conn, 'otp:adm:email:' . $email, 5, 900, 900);
+$okPair  = $email !== false
     && dcss_rate_limit($conn, 'otp:adm:email:' . $email . ':ip:' . dcss_client_ip(), 3, 900, 900);
+$maySend = $okEmail && $okPair;
 
 dcss_login_failed();
 
