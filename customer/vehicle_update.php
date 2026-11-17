@@ -1,15 +1,20 @@
 <?php
 include('header.php');
-if (empty($_GET['id']) || empty($_GET['user'])) {
+if (empty($_GET['id']) || empty($_SESSION['customerID'])) {
     die("<script>alert('Invalid Access');
     window.location.href = '../logout.php';</script>");
 }
 $id = (int) $_GET['id'];
-$user = (int) $_GET['user'];
-$vehicle_update = "SELECT * FROM car WHERE carID = '$id' AND customerID = '$user'";
-$execute_update = mysqli_query($conn, $vehicle_update);
-$vehicle = mysqli_fetch_array($execute_update);
+$user = (int) $_SESSION['customerID']; // identity comes from the session, never the URL
+$stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+mysqli_stmt_bind_param($stmt, "ii", $id, $user);
+mysqli_stmt_execute($stmt);
+$vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
 mysqli_close($conn);
+if (!$vehicle) {
+    die("<script>alert('Invalid Access');
+    window.location.href = 'vehicle_list.php';</script>");
+}
 
 $brands = ['Chery','Haval','Audi','BMW','Mercedes-Benz','Porsche','Volkswagen','Honda','Lexus','Mazda','Mitsubishi','Nissan','Subaru','Suzuki','Toyota','Hyundai','Kia','Perodua','Proton','Volvo','Chevrolet','Ford','Others'];
 $mileages = ['0 - 20,000','20,001 - 40,000','40,001 - 60,000','60,001 - 80,000','80,001 - 100,000','100,001 - 120,000','120,001 - 140,000','140,001 - 160,000','160,001 - 180,000','180,001++'];
@@ -27,7 +32,6 @@ $mileages = ['0 - 20,000','20,001 - 40,000','40,001 - 60,000','60,001 - 80,000',
 
 <form action="vehicle_update_process.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
     <input type="hidden" name="id" value="<?= (int) $vehicle['carID'] ?>">
-    <input type="hidden" name="user" value="<?= (int) $vehicle['customerID'] ?>">
     <div class="form-grid">
         <div class="field">
             <label for="plate_number">Plate number</label>

@@ -43,7 +43,7 @@
                             <input type="hidden" name="id" value="<?= htmlspecialchars($car['carID']) ?>">
                             <button class="btn btn-sm btn-brand btn-block" type="submit" name="book">Book service</button>
                         </form>
-                        <a class="btn btn-sm btn-soft" href="vehicle_update.php?id=<?= (int) $car['carID'] ?>&user=<?= $id ?>" aria-label="Edit vehicle"><i data-lucide="pencil"></i></a>
+                        <a class="btn btn-sm btn-soft" href="vehicle_update.php?id=<?= (int) $car['carID'] ?>" aria-label="Edit vehicle"><i data-lucide="pencil"></i></a>
                         <a class="btn btn-sm btn-danger" href="vehicle_delete.php?id=<?= (int) $car['carID'] ?>&user=<?= $id ?>" onclick="return confirm('Delete vehicle <?= htmlspecialchars($car['plate_number']) ?>?')" aria-label="Delete vehicle"><i data-lucide="trash-2"></i></a>
                     </div>
                 </div>

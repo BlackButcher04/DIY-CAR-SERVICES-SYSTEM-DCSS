@@ -12,8 +12,12 @@
         $_SESSION['car_selected'] = (int) $_POST['id'];
     }
 
-    $vehicle_sql = "SELECT * FROM car WHERE carID = " . (int) $_SESSION['car_selected'];
-    $vehicle = mysqli_fetch_array(mysqli_query($conn, $vehicle_sql));
+    // Scope the lookup to the signed-in customer: car_selected arrives from the
+    // client, so a car they do not own must not become selectable.
+    $stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+    mysqli_stmt_bind_param($stmt, "ii", $_SESSION['car_selected'], $_SESSION['customerID']);
+    mysqli_stmt_execute($stmt);
+    $vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
     if (!$vehicle) {
         echo "<script>window.location.href='vehicle_list.php';</script>";
         exit;

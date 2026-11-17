@@ -17,9 +17,16 @@
   $customize_execute = mysqli_query($conn, $customize_sql);
   $customize = mysqli_fetch_array($customize_execute);
 
-  $vehicle_sql = "SELECT * FROM car where carID = '".$_SESSION['car_selected']."'";
-  $vehicle_execute = mysqli_query($conn, $vehicle_sql);
-  $vehicle = mysqli_fetch_array($vehicle_execute);
+  // Re-verify ownership here: the bill is created from this car, so a stale or
+  // tampered car_selected must not reach toyyibPay.
+  $stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+  mysqli_stmt_bind_param($stmt, "ii", $_SESSION['car_selected'], $_SESSION['customerID']);
+  mysqli_stmt_execute($stmt);
+  $vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
+  if (!$vehicle) {
+    echo "<script>alert('Choose a vehicle to continue.');window.location.href='vehicle_list.php';</script>";
+    exit;
+  }
 
   $service_sql = "SELECT * FROM services where servicesID = '".$_SESSION['service_selected']."'";
   $service_execute = mysqli_query($conn, $service_sql);

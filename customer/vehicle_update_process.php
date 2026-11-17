@@ -3,12 +3,17 @@
     include("../connection.php");
 
 
+    # rejected unless a customer is signed in and the vehicle belongs to them
+    if (empty($_SESSION['customerID'])) {
+        die("<script>alert('Invalid Access');window.location.href = '../logout.php';</script>");
+    }
+
     # menyemak kewujudan data POST
     if($_SERVER["REQUEST_METHOD"] == "POST")
     {
         # grab dataPOST
-        $id           =  $_POST['id'];
-        $user         =  $_POST['user'];
+        $id           =  (int) $_POST['id'];
+        $user         =  (int) $_SESSION['customerID']; // never trust a posted owner ID
         $plate_number =  mysqli_real_escape_string($conn,$_POST['plate_number']);
         $brand        =  mysqli_real_escape_string($conn,$_POST['brand']);
         $model        =  mysqli_real_escape_string($conn,$_POST['model']);
