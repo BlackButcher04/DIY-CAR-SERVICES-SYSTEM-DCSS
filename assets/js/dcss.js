@@ -23,7 +23,7 @@
   };
 
   ready(function () {
-    if (window.lucide) window.lucide.createIcons();
+    // Icons are inlined server-side (assets/icons.php); nothing to hydrate.
 
     document.querySelectorAll("[data-side-open]").forEach(function (el) {
       el.addEventListener("click", function () { window.dcss.toggleSidebar(true); });
@@ -39,9 +39,11 @@
         var show = input.type === "password";
         input.type = show ? "text" : "password";
         btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
-        var icon = btn.querySelector("svg");
-        if (icon) icon.setAttribute("data-lucide", show ? "eye-off" : "eye");
-        if (window.lucide) window.lucide.createIcons();
+        // Both icons are rendered server-side; toggling is a visibility flip.
+        var open = btn.querySelector(".pw-eye");
+        var shut = btn.querySelector(".pw-eye-off");
+        if (open) open.style.display = show ? "none" : "";
+        if (shut) shut.style.display = show ? "" : "none";
       });
     });
 

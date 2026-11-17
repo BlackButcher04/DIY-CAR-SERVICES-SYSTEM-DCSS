@@ -38,7 +38,6 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/dcss.css">
-    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
     <script src="assets/js/dcss.js" defer></script>
 </head>
 <body style="--brand: <?= dcss_brand($customize['colour'] ?? 'deep-purple') ?>;">

@@ -2,6 +2,12 @@
 /* Shared UI helpers: brand colour mapping (W3 names in customize.colour),
    status tones, initials and money formatting. */
 
+require_once __DIR__ . '/icons.php';
+
+// Every page that renders chrome includes this file, so starting the icon
+// buffer here covers the whole response without touching page markup.
+dcss_icons_start();
+
 function dcss_brand(?string $w3): string
 {
     $map = [

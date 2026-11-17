@@ -56,9 +56,16 @@ PHP 8 / MySQL, server-rendered, no build step.
 | PDF | TCPDF |
 | Tests | Plain PHP scripts, no framework |
 
-Front-end libraries load from CDN with Subresource Integrity: Lucide 0.454.0,
-jQuery 3.6.0, DataTables 1.13.7, SweetAlert2 11.10.5, flatpickr 4.6.13, Leaflet 1.9.4,
-Figtree. Change a pinned version and you must recompute its hash or the browser refuses it.
+Front-end libraries load from CDN with Subresource Integrity: jQuery 3.6.0,
+DataTables 1.13.7, SweetAlert2 11.10.5, flatpickr 4.6.13, Leaflet 1.9.4, Figtree.
+Change a pinned version and you must recompute its hash or the browser refuses it.
+
+Icons are not a CDN dependency. [Keyline Icons](https://keylineicons.com) (MIT) are
+vendored as plain SVG in `assets/icons/` and inlined by `assets/icons.php` during the
+response, so they inherit `currentColor` and need no JavaScript. Write
+`<i data-lucide="save"></i>` as before; names that Keyline spells differently are
+translated in `dcss_icon_alias()`. Adding an icon means dropping its SVG into
+`assets/icons/` — the file name is the name you write.
 
 ---
 

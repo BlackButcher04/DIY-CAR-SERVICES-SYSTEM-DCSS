@@ -135,8 +135,8 @@
                             <td><span class="badge <?= dcss_status_class($list['status']) ?>"><?= htmlspecialchars($list['status']) ?></span></td>
                             <td>
                                 <?php if ($next): ?>
-                                <form method="POST" action="<?= $next[0] ?>
-<?= dcss_csrf_field() ?>">
+                                <form method="POST" action="<?= $next[0] ?>">
+                                    <?= dcss_csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= htmlspecialchars($list['bookingID']) ?>">
                                     <button type="submit" class="btn btn-sm btn-primary"><?= $next[1] ?></button>
                                 </form>

@@ -18,7 +18,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/dcss.css">
-    <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
     <script src="assets/js/dcss.js" defer></script>
 </head>
 <body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
@@ -64,7 +63,7 @@
                         <i data-lucide="lock"></i>
                         <input id="pass" type="password" name="pass" placeholder="Your password" autocomplete="current-password" required style="padding-right:44px">
                         <button type="button" data-pw-toggle="pass" aria-label="Show password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;padding:6px;cursor:pointer;color:var(--ink-3);display:grid;place-items:center">
-                            <i data-lucide="eye"></i>
+                            <i data-lucide="eye" class="pw-eye"></i><i data-lucide="eye-off" class="pw-eye-off" style="display:none"></i>
                         </button>
                     </div>
                 </div>

@@ -11,3 +11,6 @@ customer/_snap.php
 .DS_Store
 Thumbs.db
 node_modules/
+
+# Ad-hoc capture output
+_shots/
