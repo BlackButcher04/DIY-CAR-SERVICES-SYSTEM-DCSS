@@ -24,6 +24,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/dcss.css">
+    <?= dcss_theme_head() ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
     <script src="assets/js/dcss.js" defer></script>
@@ -45,6 +46,7 @@
             <a href="UserManual.pdf" target="_blank" rel="noopener">User manual</a>
         </nav>
         <div class="nav-actions">
+            <?= dcss_theme_toggle() ?>
             <a class="btn btn-ghost btn-sm" href="login.php">Log in</a>
             <a class="btn btn-primary btn-sm" href="signup.php">Book a service</a>
         </div>

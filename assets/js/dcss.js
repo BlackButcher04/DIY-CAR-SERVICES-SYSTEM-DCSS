@@ -8,6 +8,27 @@
   }
 
   window.dcss = {
+    /**
+     * Set the theme. "light" / "dark" are stored; anything else clears the
+     * stored choice and falls back to the OS setting.
+     */
+    setTheme: function (theme) {
+      var root = document.documentElement;
+      var isDark = theme === "dark"
+        || (theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      if (theme === "light" || theme === "dark") {
+        try { localStorage.setItem("dcss-theme", theme); } catch (e) {}
+      } else {
+        try { localStorage.removeItem("dcss-theme"); } catch (e) {}
+      }
+      if (isDark) root.setAttribute("data-theme", "dark");
+      else root.removeAttribute("data-theme");
+
+      document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
+        b.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+        b.setAttribute("aria-pressed", String(isDark));
+      });
+    },
     toggleSidebar: function (open) {
       var side = document.querySelector(".sidebar");
       var scrim = document.querySelector(".scrim");
@@ -24,6 +45,17 @@
 
   ready(function () {
     // Icons are inlined server-side (assets/icons.php); nothing to hydrate.
+
+    // Theme: reflect the current state on the button, and toggle on click.
+    window.dcss.setTheme(
+      document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
+    );
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var dark = document.documentElement.getAttribute("data-theme") === "dark";
+        window.dcss.setTheme(dark ? "light" : "dark");
+      });
+    });
 
     document.querySelectorAll("[data-side-open]").forEach(function (el) {
       el.addEventListener("click", function () { window.dcss.toggleSidebar(true); });

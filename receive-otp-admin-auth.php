@@ -27,6 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/dcss.css">
+    <?= dcss_theme_head() ?>
     <script src="assets/js/dcss.js" defer></script>
 </head>
 <body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
@@ -49,6 +50,7 @@
     </aside>
     <main class="auth-panel">
         <div class="auth-form">
+            <?= dcss_theme_toggle("theme-toggle auth-theme") ?>
             <a class="auth-back" href="login-admin.php"><i data-lucide="arrow-left" style="width:15px;height:15px"></i> Back to admin sign in</a>
             <div class="head">
                 <span class="auth-badge"><i data-lucide="key-round" style="width:13px;height:13px"></i> Admin verification</span>
