@@ -1,0 +1,72 @@
+<?php
+/**
+ * Writes an OTP for an email and stamps its 10-minute expiry.
+ * Shared by the three OTP issuing endpoints.
+ */
+function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeconds = 600): ?string
+{
+    if (!in_array($table, ['admin', 'customer'], true)) {
+        return null;
+    }
+    $otp = (string) random_int(100000, 999999);
+
+    $stmt = mysqli_prepare(
+        $conn,
+        "UPDATE {$table}
+            SET otp = ?,
+                otp_expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND),
+                otp_attempts = 0
+          WHERE email = ?"
+    );
+    mysqli_stmt_bind_param($stmt, "sis", $otp, $ttlSeconds, $email);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
+    return $otp;
+}
+
+/**
+ * Consumes an OTP. Returns true only when the code is unexpired, still within
+ * the attempt budget, and matches. Every rejected attempt counts.
+ */
+function dcss_consume_otp(mysqli $conn, string $table, string $email, string $otp, int $maxAttempts = 5): bool
+{
+    if (!in_array($table, ['admin', 'customer'], true)) {
+        return false;
+    }
+
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT otp, otp_expires_at, otp_attempts FROM {$table} WHERE email = ? LIMIT 1"
+    );
+    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    if (!$row || empty($row['otp'])) {
+        return false;
+    }
+    if ($row['otp_expires_at'] === null || strtotime($row['otp_expires_at']) < time()) {
+        return false;
+    }
+    if ((int) $row['otp_attempts'] >= $maxAttempts) {
+        return false;
+    }
+
+    if (!hash_equals((string) $row['otp'], $otp)) {
+        $burn = mysqli_prepare($conn, "UPDATE {$table} SET otp_attempts = otp_attempts + 1 WHERE email = ?");
+        mysqli_stmt_bind_param($burn, "s", $email);
+        mysqli_stmt_execute($burn);
+        mysqli_stmt_close($burn);
+        return false;
+    }
+
+    // Single use: clear it before the caller acts on the success.
+    $clear = mysqli_prepare($conn, "UPDATE {$table} SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = ?");
+    mysqli_stmt_bind_param($clear, "s", $email);
+    mysqli_stmt_execute($clear);
+    mysqli_stmt_close($clear);
+
+    return true;
+}

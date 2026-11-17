@@ -41,7 +41,7 @@
                     window.location.href = 'services_list.php';
                 </script>";
         } else {
-            echo "Database Error: " . mysqli_error($conn);
+            error_log("services_add: " . mysqli_error($conn));
             $_SESSION['message_error'] = "Service add Unsuccessfully.";
             echo "<script>
                 window.history.back();

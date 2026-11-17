@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/assets/security.php';
+require_once __DIR__ . '/assets/otp.php';
 dcss_session_start();
 include "connection.php"; // Include your database connection file
 
@@ -18,7 +19,7 @@ if (isset($_POST['email'])) {
     $email = mysqli_real_escape_string($conn, $_POST['email']);
     $pass = mysqli_real_escape_string($conn, $_POST['pass']);
 
-    if(empty($_POST['email']) and empty($_POST['pass']))
+    if(empty($_POST['email']) or empty($_POST['pass']))
     {
         die("<script>
             alert('Email and password are required.');
@@ -36,16 +37,11 @@ if (isset($_POST['email'])) {
         mysqli_stmt_execute($stmt_check);
         $admin_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
 
-        if ($admin_row && (password_verify($pass, $admin_row['pass']) || $admin_row['pass'] === $pass)) {
-            // Generate a random OTP
-            $otp = rand(100000, 999999); // Generates a 6-digit OTP
+        if ($admin_row && password_verify($pass, $admin_row['pass'])) {
+            // Random, single-use, 10 minutes — see assets/otp.php.
+            $otp = dcss_issue_otp($conn, 'admin', $email);
 
-            // Prepare the SQL statement to update the OTP in the database
-            $stmt = mysqli_prepare($conn, "UPDATE admin SET otp = ? WHERE email = ?");
-            mysqli_stmt_bind_param($stmt, "ss", $otp, $email);
-
-            // Execute the statement
-            if (mysqli_stmt_execute($stmt)) {
+            if ($otp !== null) {
                 
                 // Carry the verified address in the session, never in the URL.
                 $_SESSION['admin_otp_email'] = $email;

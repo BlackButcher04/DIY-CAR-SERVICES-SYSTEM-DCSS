@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/assets/security.php';
+require_once __DIR__ . '/assets/otp.php';
+dcss_session_start();
 include "connection.php";
 require_once __DIR__ . '/assets/ui.php';
 
@@ -11,14 +14,10 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     $email = $_POST['email'];
     $otp = $_POST['otp'];
 
-    $stmt = mysqli_prepare($conn, "SELECT * FROM admin WHERE email = ? AND otp = ?");
-    mysqli_stmt_bind_param($stmt, "ss", $email, $otp);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-
-    if (mysqli_num_rows($result) > 0) {
-        // OTP consumed: clear it on the admin record, and bind the verified
-        // identity to the session so the reset form cannot name another account.
+    // Expiry, attempt cap and single use are enforced inside the helper.
+    if (dcss_consume_otp($conn, 'admin', $email, (string) $otp)) {
+        // OTP consumed: bind the verified identity to the session so the reset
+        // form cannot name another account.
         $_SESSION['admin_reset_email'] = $email;
         $stmt2 = mysqli_prepare($conn, "UPDATE admin SET otp = NULL WHERE email = ?");
         mysqli_stmt_bind_param($stmt2, "s", $email);
@@ -69,7 +68,7 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
 <?php
         } else {
             die("<script>
-                    alert('Error reset OTP." . mysqli_error($conn) . "');
+                    alert('Could not verify the code. Please try again.');
                     window.location.href='login-admin.php';
                 </script>");
         }

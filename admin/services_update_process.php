@@ -4,7 +4,7 @@
     include("../connection.php");
 
   dcss_require_post("services_list.php"); // POST + CSRF, or redirect back
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';
@@ -51,7 +51,8 @@
         {
             # Service update unsuccesful
             $_SESSION['message_error'] = "Service update Unuccessfully.";
-            die("Error:".mysqli_error($conn));
+            error_log("services_update: " . mysqli_error($conn));
+            die("<script>alert('Could not save the service.');window.location.href='services_list.php';</script>");
             echo "<script>
                     window.location.href = 'services_list.php';
                 </script>";

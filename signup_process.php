@@ -16,7 +16,15 @@ if (isset($_POST['signup'])) {
     //check blank
     if(!empty($fname) and !empty($lname) and !empty($email) and !empty($phone) and !empty($pass)){
         // Check Password
-        if($pass == $confirmpass){
+        // Password policy is enforced here, not only by the HTML pattern.
+        if (strlen($_POST['pass']) < 8
+            || !preg_match('/[a-z]/', $_POST['pass'])
+            || !preg_match('/[A-Z]/', $_POST['pass'])
+            || !preg_match('/\d/', $_POST['pass'])) {
+            die("<script>alert('Use at least 8 characters with an uppercase letter, a lowercase letter and a number.');
+            window.history.back();</script>");
+        }
+        if($pass === $confirmpass){
             $sql_email = "SELECT * from customer where email = '$email'";
             $email_execute = mysqli_query($conn, $sql_email);
 
@@ -35,7 +43,8 @@ if (isset($_POST['signup'])) {
                             window.location.href = 'login.php';
                         </script>";
                 } else {
-                    echo "<script>alert('Error: " . mysqli_error($conn) . "');
+                    error_log("signup: " . mysqli_error($conn));
+                    echo "<script>alert('Could not create the account. Please try again.');
                     window.history.back();
                     </script>";
                 }

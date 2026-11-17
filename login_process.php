@@ -69,14 +69,14 @@ if (mysqli_num_rows($login_execute) == 1) {
                 window.location.href='$location';
               </script>";
     } else {
-        // Password is incorrect
+        // Same message either way: never reveal whether the address exists.
         dcss_login_failed();
-        echo "<script>alert('Invalid password.');
+        echo "<script>alert('Invalid email or password.');
         window.history.back();</script>";
     }
 } else {
-    // Email not found
-    echo "<script>alert('Login Unsuccessful. Email not found.');
+    dcss_login_failed();
+    echo "<script>alert('Invalid email or password.');
     window.history.back();</script>";
 }
 

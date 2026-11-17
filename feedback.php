@@ -32,7 +32,7 @@
         else
         {
             # data add unsuccessful
-            echo "Error: " . mysqli_error($conn);
+            error_log("feedback: " . mysqli_error($conn));
             echo "<script>
                     alert('Your feedback send Unuccessfully.');
                     window.history.back();

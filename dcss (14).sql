@@ -33,6 +33,8 @@ CREATE TABLE `admin` (
   `pass` varchar(255) DEFAULT NULL,
   `passkey` varchar(255) DEFAULT NULL,
   `otp` varchar(255) DEFAULT NULL,
+  `otp_expires_at` datetime DEFAULT NULL,
+  `otp_attempts` int(11) NOT NULL DEFAULT 0,
   `fname` varchar(255) DEFAULT NULL,
   `lname` varchar(255) DEFAULT NULL,
   `status` varchar(255) DEFAULT NULL,
@@ -127,6 +129,8 @@ CREATE TABLE `customer` (
   `lname` varchar(255) DEFAULT NULL,
   `pass` varchar(255) DEFAULT NULL,
   `otp` varchar(255) DEFAULT NULL,
+  `otp_expires_at` datetime DEFAULT NULL,
+  `otp_attempts` int(11) NOT NULL DEFAULT 0,
   `phone` varchar(255) DEFAULT NULL,
   `email` varchar(255) DEFAULT NULL,
   `address` varchar(255) DEFAULT NULL

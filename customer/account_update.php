@@ -36,7 +36,8 @@
         {
             # Service update unsuccesful
             $_SESSION['message_error'] = "Personal Information update Unuccessfully.";
-            die("Error:".mysqli_error($conn));
+            error_log("account_update(customer): " . mysqli_error($conn));
+            die("<script>alert('Could not save your details. Please try again.');window.history.back();</script>");
             echo "<script>
                     window.location.href = 'account_settings.php';
                 </script>";

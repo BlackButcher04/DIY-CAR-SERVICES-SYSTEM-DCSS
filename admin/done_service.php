@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../assets/security.php';
 dcss_session_start();
-if(empty($_SESSION))
+if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';
@@ -15,17 +15,17 @@ require '../vendor/autoload.php'; // Load PHPMailer
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-if (isset($_POST)) {
-    $bookingID = $_POST['id'];
+if (!empty($_POST['id'])) {
+    $bookingID = (int) $_POST['id'];
     $status = "Available for Pickup";
 
-    // Fetch data from database
+    // Fetch data from database — bound, not interpolated.
     $query_bookinglist = "
-    SELECT 
+    SELECT
         booking.bookingID,
         car.model,
         car.brand,
-        services.service_name, 
+        services.service_name,
         booking.booking_date,
         customer.lname,
         customer.email
@@ -33,14 +33,18 @@ if (isset($_POST)) {
     INNER JOIN car ON booking.carID = car.carID
     INNER JOIN services ON booking.servicesID = services.servicesID
     INNER JOIN customer ON booking.customerID = customer.customerID
-    WHERE booking.bookingID = '$bookingID'";
+    WHERE booking.bookingID = ?";
 
-    $execute_bookinglist = mysqli_query($conn, $query_bookinglist);
-    $list = mysqli_fetch_array($execute_bookinglist);
+    $stmt_list = mysqli_prepare($conn, $query_bookinglist);
+    mysqli_stmt_bind_param($stmt_list, "i", $bookingID);
+    mysqli_stmt_execute($stmt_list);
+    $list = mysqli_fetch_array(mysqli_stmt_get_result($stmt_list));
 
     // Update booking status in the database
-    $query = "UPDATE booking SET status='$status' WHERE bookingID='$bookingID'";
-    $result = mysqli_query($conn, $query);
+    $query = "UPDATE booking SET status = ? WHERE bookingID = ?";
+    $stmt  = mysqli_prepare($conn, $query);
+    mysqli_stmt_bind_param($stmt, "si", $status, $bookingID);
+    $result = mysqli_stmt_execute($stmt);
 
     if ($result) {
         $_SESSION['message_ok'] = "Update status successfully.";

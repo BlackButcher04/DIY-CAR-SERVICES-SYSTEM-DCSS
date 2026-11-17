@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/assets/security.php';
+require_once __DIR__ . '/assets/otp.php';
 dcss_session_start();
 include "connection.php"; // Include your database connection file
 require_once __DIR__ . '/assets/ui.php';
@@ -14,14 +15,8 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     $email = $_POST['email'];
     $otp = $_POST['otp'];
 
-    // Check if the OTP is valid
-    $stmt = mysqli_prepare($conn, "SELECT * FROM customer WHERE email = ? AND otp = ?");
-    mysqli_stmt_bind_param($stmt, "ss", $email, $otp);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-
-    // If OTP is valid
-    if (mysqli_num_rows($result) > 0) {
+    // Expiry, attempt cap and single use are enforced inside the helper.
+    if (dcss_consume_otp($conn, 'customer', $email, (string) $otp)) {
 
         // The reset form must prove it came from this verification.
         $_SESSION['reset_email'] = $email;
@@ -77,7 +72,7 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
 <?php
         } else {
             die("<script>
-                    alert('Error reset OTP.". mysqli_error($conn)."');
+                    alert('Could not verify the code. Please try again.');
                     window.location.href='login.php';
                 </script>");
         }

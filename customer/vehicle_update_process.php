@@ -55,7 +55,7 @@
         {
             # data update unsuccesful
             $_SESSION['message_error'] = "Vehicle update Unsuccessfully.";
-            echo "Error: " . mysqli_error($conn);
+            error_log("vehicle_update: " . mysqli_error($conn));
             echo "<script>
                     window.history.back();
                 </script>";

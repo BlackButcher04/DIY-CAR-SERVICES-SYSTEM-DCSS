@@ -4,7 +4,7 @@
     include("../connection.php");
 
   dcss_require_post("account_settings.php"); // POST + CSRF, or redirect back
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';
@@ -46,7 +46,8 @@
                 {
                     # password update unsuccesful
                     $_SESSION['message_error'] = "Your password reset Unuccessfully.";
-                    die("Error:".mysqli_error($conn));
+                    error_log("password_reset(admin): " . mysqli_error($conn));
+                    die("<script>alert('Could not update the password.');window.location.href='account_settings.php';</script>");
                     echo "<script>
                             window.location.href = 'account_settings.php';
                         </script>";

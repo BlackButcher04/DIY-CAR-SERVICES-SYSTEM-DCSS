@@ -4,7 +4,7 @@
     include("../connection.php");
 
   dcss_require_post("payment_account.php"); // POST + CSRF, or redirect back
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';

@@ -33,7 +33,7 @@
             } else {
                 # Vehicle add unsuccessful
                 $_SESSION['message_error'] = "Vehicle add Unsuccessfully.";
-                echo "Error: " . mysqli_error($conn);
+                error_log("vehicle_add: " . mysqli_error($conn));
                 echo "<script>
                         window.history.back();
                     </script>";

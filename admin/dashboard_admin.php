@@ -1,7 +1,7 @@
 <?php
     include('header_admin.php');
 
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Error.');
         window.location.href = '../index.php';

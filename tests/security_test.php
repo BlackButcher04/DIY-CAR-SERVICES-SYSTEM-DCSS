@@ -87,8 +87,24 @@ foreach ([
     );
 }
 
-echo "\nLogin throttle\n";
+echo "\nRole separation\n";
 
+// Admin-only endpoints used to accept any non-empty session. A request with no
+// admin session must be refused, whatever CSRF token it carries.
+foreach ([
+    'admin/website_preferences_save.php',
+    'admin/operations_settings_save.php',
+    'admin/payment_account_save.php',
+] as $path) {
+    [$status, $body] = request('POST', "$base/$path", ['reset' => 1]);
+    check(
+        "unauthenticated POST $path is refused",
+        $status === 403 || str_contains($body, 'Invalid Access') || str_contains($body, '../logout.php'),
+        "status=$status"
+    );
+}
+
+echo "\nLogin throttle\n";
 // Five failures should lock the session out; a sixth attempt must be refused
 // before it ever reaches the password check.
 $jar = tempnam(sys_get_temp_dir(), 'dcss-cookies');

@@ -5,7 +5,7 @@
 
   dcss_require_post("operations_settings.php"); // POST + CSRF, or redirect back
 
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';

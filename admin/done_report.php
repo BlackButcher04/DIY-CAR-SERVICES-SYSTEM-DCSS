@@ -1,6 +1,6 @@
 <?php
 session_start();
-if(empty($_SESSION))
+if(empty($_SESSION['adminID']))
 {
     die ("<script>alert('Invalid Access. Please login.'); 
     window.location.href = '../logout.php';

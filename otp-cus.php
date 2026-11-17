@@ -20,15 +20,11 @@ if (isset($_POST['email'])) {
         mysqli_stmt_store_result($stmt_check);
 
         if (mysqli_stmt_num_rows($stmt_check) > 0) {
-            // Generate a random OTP
-            $otp = rand(100000, 999999); // Generates a 6-digit OTP
 
-            // Prepare the SQL statement to update the OTP in the database
-            $stmt = mysqli_prepare($conn, "UPDATE customer SET otp = ? WHERE email = ?");
-            mysqli_stmt_bind_param($stmt, "ss", $otp, $email);
+            // Random, single-use, 10 minutes — see assets/otp.php.
+            $otp = dcss_issue_otp($conn, 'customer', $email);
 
-            // Execute the statement
-            if (mysqli_stmt_execute($stmt)) {
+            if ($otp !== null) {
 
                 // TODO: Send the OTP to the user's email address using PHPMailer or other email library
                 echo"<script>

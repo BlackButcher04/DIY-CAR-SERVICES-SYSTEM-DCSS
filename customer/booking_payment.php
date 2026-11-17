@@ -13,6 +13,7 @@
             window.location.href='../logout.php';
         </script>
         ";
+    exit; // echoing alone did not stop the bill from being created
   }
 
   $customize_sql = "SELECT * FROM customize";
@@ -56,9 +57,9 @@
     'billPriceSetting'=>1,
     'billPayorInfo'=>1,
     'billAmount'=>$deposit,
-    'billReturnUrl'=>'http://dcarss.com/customer/current-booking-record.php',
-    'billCallbackUrl'=>'booking.php',
-    'billExternalReferenceNo' => 'AFR341DFI',
+    'billReturnUrl'=>(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080') . '/customer/current-booking-record.php',
+    'billCallbackUrl'=>(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080') . '/customer/current-booking-record.php',
+    'billExternalReferenceNo' => 'DCSS-' . bin2hex(random_bytes(8)),
     'billTo'=>$customer_name,
     'billEmail'=>$customer_email,
     'billPhone'=>$customer_phone,
@@ -73,7 +74,9 @@
 
   $curl = curl_init();
   curl_setopt($curl, CURLOPT_POST, 1);
-  curl_setopt($curl, CURLOPT_URL, 'https://dev.toyyibpay.com/index.php/api/createBill');  // Sandbox API URL
+  // DCSS_TOYYIB_SANDBOX=0 switches both the API and the redirect to production.
+  $toyyibHost = (getenv('DCSS_TOYYIB_SANDBOX') === '0') ? 'toyyibpay.com' : 'dev.toyyibpay.com';
+  curl_setopt($curl, CURLOPT_URL, "https://{$toyyibHost}/index.php/api/createBill");
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
   curl_setopt($curl, CURLOPT_POSTFIELDS, $some_data);
 
@@ -95,13 +98,14 @@
         mysqli_stmt_bind_param($stmt, "ssssssss", $car_selected, $service_selected, $billCode, $pay_amount, $date_selected, $time_selected, $status, $customerID);
         if (mysqli_stmt_execute($stmt)) {
           // Redirect to ToyyibPay with the generated bill code
-          echo "<script>window.location.href='https://dev.toyyibpay.com/$billCode';</script>";
+          echo "<script>window.location.href='https://{$toyyibHost}/" . urlencode($billCode) . "';</script>";
         } else {
             $_SESSION['message_error'] = "Database Error: " . mysqli_stmt_error($stmt);
         }
         mysqli_stmt_close($stmt);
     } else {
-        $_SESSION['message_error'] = "Prepare failed: " . mysqli_error($conn);
+        error_log("booking_payment: " . mysqli_error($conn));
+    $_SESSION['message_error'] = "Could not start the payment. Please try again.";
     }
     
 

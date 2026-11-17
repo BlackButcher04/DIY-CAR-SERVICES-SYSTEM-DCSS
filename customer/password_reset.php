@@ -40,7 +40,8 @@
                 {
                     # password update unsuccesful
                     $_SESSION['message_error'] = "Your password reset Unuccessfully.";
-                    die("Error:".mysqli_error($conn));
+                    error_log("password_reset(customer): " . mysqli_error($conn));
+                    die("<script>alert('Could not update the password.');window.location.href='account_settings.php';</script>");
                     echo "<script>
                             window.location.href = 'account_settings.php';
                         </script>";

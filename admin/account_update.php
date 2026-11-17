@@ -1,7 +1,7 @@
 <?php
     require_once __DIR__ . '/../assets/security.php';
     dcss_session_start();
-    if(empty($_SESSION))
+    if(empty($_SESSION['adminID']))
     {
         die ("<script>alert('Invalid Access. Please login.'); 
         window.location.href = '../logout.php';
@@ -42,7 +42,8 @@
         {
             # info update unsuccesful
             $_SESSION['message_error'] = "Personal Information update Unuccessfully.";
-            die("Error:".mysqli_error($conn));
+            error_log("account_update: " . mysqli_error($conn));
+            die("<script>alert('Could not save your details. Please try again.');window.history.back();</script>");
             echo "<script>
                     window.location.href = 'account_settings.php';
                 </script>";
