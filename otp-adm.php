@@ -9,6 +9,7 @@
 require_once __DIR__ . '/assets/security.php';
 require_once __DIR__ . '/assets/otp.php';
 require_once __DIR__ . '/assets/mail.php';
+require_once __DIR__ . '/assets/ratelimit.php';
 dcss_session_start();
 include "connection.php";
 
@@ -26,6 +27,13 @@ if (!dcss_login_allowed()) {
 }
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
+
+// Per-address and per-IP issuance limits survive a cleared cookie jar.
+if (!dcss_rate_limit($conn, 'otp:adm:email:' . $email, 3, 900, 900)
+    || !dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
+    die("<script>alert('Too many requests. Try again in 15 minutes.');
+    window.location.href='forgotpassword-admin.php';</script>");
+}
 
 dcss_login_failed();
 

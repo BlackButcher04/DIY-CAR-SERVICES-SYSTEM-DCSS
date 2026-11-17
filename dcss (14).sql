@@ -354,6 +354,22 @@ ALTER TABLE `car`
 --
 ALTER TABLE `services`
   ADD CONSTRAINT `services_ibfk_1` FOREIGN KEY (`adminID`) REFERENCES `admin` (`adminID`);
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `otp_throttle`
+--
+
+DROP TABLE IF EXISTS `otp_throttle`;
+CREATE TABLE IF NOT EXISTS `otp_throttle` (
+  `bucket` varchar(190) NOT NULL,
+  `hits` int(10) unsigned NOT NULL DEFAULT 0,
+  `window_start` datetime NOT NULL,
+  `locked_until` datetime DEFAULT NULL,
+  PRIMARY KEY (`bucket`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

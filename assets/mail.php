@@ -40,6 +40,11 @@ function dcss_send_otp_email(mysqli $conn, string $email, string $otp, string $s
         $mail->Body    = "Your code is {$otp}. It expires in 10 minutes.\n\n"
             . "If you did not request this, ignore this message.";
 
+        // A slow or unreachable SMTP host must not pin a web worker.
+        $mail->Timeout      = 10;
+        $mail->Timelimit    = 15;
+        $mail->SMTPKeepAlive = false;
+
         $mail->send();
         return true;
     } catch (Throwable $e) {

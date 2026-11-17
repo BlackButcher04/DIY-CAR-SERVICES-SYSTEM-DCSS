@@ -10,12 +10,15 @@ function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeco
     }
     $otp = (string) random_int(100000, 999999);
 
+    // otp_attempts is deliberately NOT reset here: it is the brute-force
+    // budget for the code window, and a re-issue must not hand out fresh
+    // guesses. Expiry resets it when the old code lapses (see consume).
     $stmt = mysqli_prepare(
         $conn,
         "UPDATE {$table}
             SET otp = ?,
                 otp_expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND),
-                otp_attempts = 0
+                otp_attempts = IF(otp_expires_at IS NULL OR otp_expires_at < NOW(), 0, otp_attempts)
           WHERE email = ?"
     );
     mysqli_stmt_bind_param($stmt, "sis", $otp, $ttlSeconds, $email);

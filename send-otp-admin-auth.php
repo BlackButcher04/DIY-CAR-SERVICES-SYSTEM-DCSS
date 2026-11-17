@@ -2,6 +2,7 @@
 require_once __DIR__ . '/assets/security.php';
 require_once __DIR__ . '/assets/otp.php';
 require_once __DIR__ . '/assets/mail.php';
+require_once __DIR__ . '/assets/ratelimit.php';
 dcss_session_start();
 include "connection.php"; // Include your database connection file
 
@@ -39,6 +40,13 @@ if (isset($_POST['email'])) {
         $admin_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
 
         if ($admin_row && password_verify($pass, $admin_row['pass'])) {
+            // Bounded per address and per IP, independent of the session.
+            if (!dcss_rate_limit($conn, 'otp:signin:email:' . $email, 3, 900, 900)
+                || !dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 10, 900, 900)) {
+                die("<script>alert('Too many codes requested. Try again in 15 minutes.');
+                window.location.href='login-admin.php';</script>");
+            }
+
             // Random, single-use, 10 minutes — see assets/otp.php.
             $otp = dcss_issue_otp($conn, 'admin', $email);
 

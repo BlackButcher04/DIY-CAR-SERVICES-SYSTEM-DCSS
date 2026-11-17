@@ -1,6 +1,7 @@
 <?php
 // Step 2 of admin sign-in: proves the one-time code mailed by send-otp-admin-auth.php.
 require_once __DIR__ . '/assets/security.php';
+require_once __DIR__ . '/assets/otp.php';
 dcss_session_start();
 
 if (!dcss_login_allowed()) {
@@ -20,20 +21,25 @@ if ($email === '' || $otp === '') {
 
 include('connection.php');
 
-$stmt = mysqli_prepare($conn, "SELECT * FROM admin WHERE email = ? AND otp = ? LIMIT 1");
-mysqli_stmt_bind_param($stmt, "ss", $email, $otp);
-mysqli_stmt_execute($stmt);
-$result = mysqli_stmt_get_result($stmt);
-
-if (mysqli_num_rows($result) !== 1) {
+// Verified through the shared consumer, so expiry, the attempt cap and
+// single-use all actually apply to this flow.
+if (!dcss_consume_otp($conn, 'admin', $email, $otp)) {
     dcss_login_failed();
-    die("<script>alert('Login Unsuccessful. Please try again later.');
+    die("<script>alert('That code is invalid or has expired.');
     window.location.href='login-admin.php';</script>");
 }
 
-$admin = mysqli_fetch_array($result);
+$stmt = mysqli_prepare($conn, "SELECT * FROM admin WHERE email = ? LIMIT 1");
+mysqli_stmt_bind_param($stmt, "s", $email);
+mysqli_stmt_execute($stmt);
+$admin = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
 
-// The code is single-use: clear it before the session is promoted.
+if (!$admin) {
+    die("<script>alert('Start again from the admin sign-in page.');
+    window.location.href='login-admin.php';</script>");
+}
+
+// The code is single use: clear it before the session is promoted.
 $clear = mysqli_prepare($conn, "UPDATE admin SET otp = NULL WHERE adminID = ?");
 mysqli_stmt_bind_param($clear, "i", $admin['adminID']);
 mysqli_stmt_execute($clear);
