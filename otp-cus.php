@@ -28,17 +28,20 @@ if (!dcss_login_allowed()) {
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
 
-// Per-address and per-IP issuance limits survive a cleared cookie jar.
-if (!dcss_rate_limit($conn, 'otp:cus:email:' . $email, 3, 900, 900)
-    || !dcss_rate_limit($conn, 'otp:cus:ip:' . dcss_client_ip(), 10, 900, 900)) {
+// The per-IP budget is the real block. The per-address budget must not deny
+// delivery to the legitimate owner, so exceeding it just stops sending for a
+// while — the reply stays identical either way.
+if (!dcss_rate_limit($conn, 'otp:cus:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword.php';</script>");
 }
+$maySend = $email !== false
+    && dcss_rate_limit($conn, 'otp:cus:email:' . $email, 3, 900, 900);
 
 // Count the attempt before responding, successful or not.
 dcss_login_failed();
 
-if ($email !== false) {
+if ($maySend) {
     $stmt = mysqli_prepare($conn, "SELECT customerID FROM customer WHERE email = ? LIMIT 1");
     mysqli_stmt_bind_param($stmt, "s", $email);
     mysqli_stmt_execute($stmt);

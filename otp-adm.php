@@ -28,16 +28,18 @@ if (!dcss_login_allowed()) {
 
 $email = filter_var($_POST['email'] ?? '', FILTER_VALIDATE_EMAIL);
 
-// Per-address and per-IP issuance limits survive a cleared cookie jar.
-if (!dcss_rate_limit($conn, 'otp:adm:email:' . $email, 3, 900, 900)
-    || !dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
+// The per-IP budget is the real block. The per-address budget only stops
+// further sends, so one attacker cannot deny the owner their reset.
+if (!dcss_rate_limit($conn, 'otp:adm:ip:' . dcss_client_ip(), 10, 900, 900)) {
     die("<script>alert('Too many requests. Try again in 15 minutes.');
     window.location.href='forgotpassword-admin.php';</script>");
 }
+$maySend = $email !== false
+    && dcss_rate_limit($conn, 'otp:adm:email:' . $email, 3, 900, 900);
 
 dcss_login_failed();
 
-if ($email !== false) {
+if ($maySend) {
     $stmt = mysqli_prepare($conn, "SELECT adminID FROM admin WHERE email = ? LIMIT 1");
     mysqli_stmt_bind_param($stmt, "s", $email);
     mysqli_stmt_execute($stmt);

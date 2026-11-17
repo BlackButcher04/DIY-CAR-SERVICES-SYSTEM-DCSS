@@ -10,15 +10,20 @@ function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeco
     }
     $otp = (string) random_int(100000, 999999);
 
-    // otp_attempts is deliberately NOT reset here: it is the brute-force
-    // budget for the code window, and a re-issue must not hand out fresh
-    // guesses. Expiry resets it when the old code lapses (see consume).
+    // otp_attempts is deliberately NOT reset while a live code is in force: it
+    // is the brute-force budget for that window, and a re-issue must not hand
+    // out fresh guesses.
+    //
+    // Order matters: MySQL evaluates SET left to right, so otp_attempts has to
+    // read otp_expires_at *before* that column is overwritten. Assigning it
+    // last made it compare against the new (always future) expiry, so the
+    // counter never reset and a capped address was locked out permanently.
     $stmt = mysqli_prepare(
         $conn,
         "UPDATE {$table}
-            SET otp = ?,
-                otp_expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND),
-                otp_attempts = IF(otp_expires_at IS NULL OR otp_expires_at < NOW(), 0, otp_attempts)
+            SET otp_attempts = IF(otp_expires_at IS NULL OR otp_expires_at < NOW(), 0, otp_attempts),
+                otp = ?,
+                otp_expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND)
           WHERE email = ?"
     );
     mysqli_stmt_bind_param($stmt, "sis", $otp, $ttlSeconds, $email);
@@ -56,6 +61,12 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
         return false;
     }
     if ((int) $row['expired'] === 1) {
+        // A lapsed window always restores the budget, or the address would
+        // stay locked out for good.
+        $lapsed = mysqli_prepare($conn, "UPDATE {$table} SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = ?");
+        mysqli_stmt_bind_param($lapsed, "s", $email);
+        mysqli_stmt_execute($lapsed);
+        mysqli_stmt_close($lapsed);
         return false;
     }
     if ((int) $row['otp_attempts'] >= $maxAttempts) {

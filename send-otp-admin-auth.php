@@ -32,6 +32,13 @@ if (isset($_POST['email'])) {
     // Validate the email format
     if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
+        // Take the IP budget before touching the credential check, so this
+        // path is no easier to grind than the reset flow.
+        if (!dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 10, 900, 900)) {
+            die("<script>alert('Too many attempts. Try again in 15 minutes.');
+            window.location.href='login-admin.php';</script>");
+        }
+
         // Check if the email exists in the database AND the password matches.
         // Without this, knowing an admin address is enough to start a session.
         $stmt_check = mysqli_prepare($conn, "SELECT adminID, pass FROM admin WHERE email = ?");
@@ -39,10 +46,15 @@ if (isset($_POST['email'])) {
         mysqli_stmt_execute($stmt_check);
         $admin_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
 
-        if ($admin_row && password_verify($pass, $admin_row['pass'])) {
-            // Bounded per address and per IP, independent of the session.
-            if (!dcss_rate_limit($conn, 'otp:signin:email:' . $email, 3, 900, 900)
-                || !dcss_rate_limit($conn, 'otp:signin:ip:' . dcss_client_ip(), 10, 900, 900)) {
+        if (!$admin_row || !password_verify($pass, $admin_row['pass'])) {
+            // Count the bad guess against the session throttle as well.
+            dcss_login_failed();
+            die("<script>alert('Invalid email or password.');
+            window.location.href='login-admin.php';</script>");
+        }
+
+            // Bounded per address too, so one account cannot be OTP-bombed.
+            if (!dcss_rate_limit($conn, 'otp:signin:email:' . $email, 3, 900, 900)) {
                 die("<script>alert('Too many codes requested. Try again in 15 minutes.');
                 window.location.href='login-admin.php';</script>");
             }
@@ -101,15 +113,6 @@ if (isset($_POST['email'])) {
                             window.location.href='login.php';
                         </script>");
             }
-        } else {
-            // Email does not exist in the database
-            die("<script>
-                    alert('Invalid Email. Please try again.');
-                    window.history.back();
-                </script>");
-        }
-        // Close the statement
-        mysqli_stmt_close($stmt);
     } else {
         die("<script>
                 alert('Invalid email format.');

@@ -57,5 +57,20 @@ check('a re-issued code still hits the cap', !dcss_consume_otp($conn, 'admin', $
 
 mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
 
+echo "\nA lapsed window restores the budget\n";
+
+$code = dcss_issue_otp($conn, 'admin', $email);
+for ($i = 0; $i < 5; $i++) { dcss_consume_otp($conn, 'admin', $email, '000000'); }
+check('capped after five wrong guesses', !dcss_consume_otp($conn, 'admin', $email, $code));
+
+// Age the code past its window, as if the user came back tomorrow.
+mysqli_query($conn, "UPDATE admin SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email'");
+dcss_consume_otp($conn, 'admin', $email, $code); // one expired attempt
+
+$fresh = dcss_issue_otp($conn, 'admin', $email);
+check('after expiry the budget resets', dcss_consume_otp($conn, 'admin', $email, $fresh));
+
+mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
+
 echo "\n" . ($failures === 0 ? "All checks passed.\n" : "$failures check(s) failed.\n");
 exit($failures === 0 ? 0 : 1);

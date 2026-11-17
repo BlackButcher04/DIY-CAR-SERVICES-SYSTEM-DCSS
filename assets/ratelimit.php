@@ -11,64 +11,54 @@
 /**
  * Count one hit against $bucket. Returns true when the caller may proceed.
  *
- * @param string $bucket  e.g. "otp:issue:email:user@example.com"
- * @param int    $maxHits allowed hits per window
- * @param int    $window  window length in seconds
- * @param int    $lockout seconds to refuse once the limit is passed
+ * The count, the window roll and the lockout are decided in a single UPDATE so
+ * two concurrent requests cannot both read the same pre-increment value and
+ * slip past the limit.
  */
 function dcss_rate_limit(mysqli $conn, string $bucket, int $maxHits, int $window, int $lockout): bool
 {
     $bucket = substr($bucket, 0, 190);
 
-    // Refuse immediately while locked out.
-    $stmt = mysqli_prepare($conn, "SELECT locked_until FROM otp_throttle WHERE bucket = ? LIMIT 1");
-    mysqli_stmt_bind_param($stmt, "s", $bucket);
+    // Create the row if it is new; a no-op when it already exists.
+    $seed = mysqli_prepare($conn,
+        "INSERT IGNORE INTO otp_throttle (bucket, hits, window_start) VALUES (?, 0, NOW())");
+    mysqli_stmt_bind_param($seed, "s", $bucket);
+    mysqli_stmt_execute($seed);
+    mysqli_stmt_close($seed);
+
+    // One statement decides everything, then we read the post-state back.
+    // Wrapped in a transaction with a row lock so the value we read is the one
+    // this request produced.
+    mysqli_begin_transaction($conn);
+
+    $stmt = mysqli_prepare($conn,
+        "UPDATE otp_throttle
+            SET locked_until = IF(hits + 1 > ?, DATE_ADD(NOW(), INTERVAL ? SECOND), locked_until),
+                hits = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), 1, hits + 1),
+                window_start = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), NOW(), window_start)
+          WHERE bucket = ?"
+    );
+    mysqli_stmt_bind_param($stmt, "iiiis", $maxHits, $lockout, $window, $window, $bucket);
     mysqli_stmt_execute($stmt);
-    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     mysqli_stmt_close($stmt);
 
-    if ($row && $row['locked_until'] !== null) {
-        $still = mysqli_fetch_assoc(mysqli_query(
-            $conn,
-            "SELECT (locked_until > NOW()) AS locked FROM otp_throttle WHERE bucket = '" . mysqli_real_escape_string($conn, $bucket) . "'"
-        ));
-        if ((int) ($still['locked'] ?? 0) === 1) {
-            return false;
-        }
-        // Lockout expired: start a fresh window.
-        $reset = mysqli_prepare($conn, "UPDATE otp_throttle SET hits = 0, window_start = NOW(), locked_until = NULL WHERE bucket = ?");
-        mysqli_stmt_bind_param($reset, "s", $bucket);
-        mysqli_stmt_execute($reset);
-        mysqli_stmt_close($reset);
+    $read = mysqli_prepare($conn,
+        "SELECT hits, (locked_until IS NOT NULL AND locked_until > NOW()) AS locked
+           FROM otp_throttle WHERE bucket = ? FOR UPDATE");
+    mysqli_stmt_bind_param($read, "s", $bucket);
+    mysqli_stmt_execute($read);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($read));
+    mysqli_stmt_close($read);
+
+    mysqli_commit($conn);
+
+    if (!$row) {
+        return false; // could not track it, so refuse
     }
 
-    // Start or roll the window, then take a hit atomically.
-    $upsert = mysqli_prepare($conn,
-        "INSERT INTO otp_throttle (bucket, hits, window_start)
-              VALUES (?, 1, NOW())
-         ON DUPLICATE KEY UPDATE
-              hits = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), 1, hits + 1),
-              window_start = IF(window_start < DATE_SUB(NOW(), INTERVAL ? SECOND), NOW(), window_start)"
-    );
-    mysqli_stmt_bind_param($upsert, "sii", $bucket, $window, $window);
-    mysqli_stmt_execute($upsert);
-    mysqli_stmt_close($upsert);
-
-    $current = mysqli_fetch_assoc(mysqli_query(
-        $conn,
-        "SELECT hits FROM otp_throttle WHERE bucket = '" . mysqli_real_escape_string($conn, $bucket) . "'"
-    ));
-    $hits = (int) ($current['hits'] ?? 0);
-
-    if ($hits > $maxHits) {
-        $lock = mysqli_prepare($conn, "UPDATE otp_throttle SET locked_until = DATE_ADD(NOW(), INTERVAL ? SECOND) WHERE bucket = ?");
-        mysqli_stmt_bind_param($lock, "is", $lockout, $bucket);
-        mysqli_stmt_execute($lock);
-        mysqli_stmt_close($lock);
-        return false;
-    }
-
-    return true;
+    // An expired lockout is cleared on the next hit rather than here, so the
+    // window above already rolled it back to one.
+    return (int) $row['locked'] === 0 && (int) $row['hits'] <= $maxHits;
 }
 
 /** Best-effort client IP for bucketing. */
