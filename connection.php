@@ -1,7 +1,7 @@
 <?php
     $servername = "localhost";
     $userdb = "root";
-    $passdb = "";
+    $passdb = "root";
     $namedb = "dcss";
 
     //create conn
