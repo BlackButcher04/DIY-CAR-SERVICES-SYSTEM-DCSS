@@ -1,5 +1,6 @@
 <?php
     include('header.php');
+    require_once __DIR__ . '/../assets/booking.php';
 
     if (empty($_POST)) {
         if (empty($_SESSION['service_selected'])) {
@@ -19,15 +20,13 @@
         exit;
     }
 
-    $stored_days = array_filter(array_map('trim', explode(',', (string) $customize['off_days'])));
-    $stored_times = array_filter(array_map('trim', explode(',', (string) $customize['available_times'])));
+    $stored_days   = dcss_booking_off_days($customize);
+    $stored_times  = dcss_booking_times($customize);
+    $booking_limit = dcss_booking_daily_limit($customize);
 
-    $booking_limit = (int) $customize['car_limit'];
-    $booked_dates = [];
-    $bookings_result = mysqli_query($conn, "SELECT booking_date, COUNT(*) AS booking_count FROM booking GROUP BY booking_date");
-    while ($row = mysqli_fetch_assoc($bookings_result)) {
-        $booked_dates[$row['booking_date']] = (int) $row['booking_count'];
-    }
+    // Capacity counts live bookings only: an abandoned checkout no longer
+    // blocks the day, and taken slots are marked as such.
+    [$booked_dates, $booked_slots] = dcss_booking_usage($conn);
 ?>
 
 <div class="steps">
@@ -109,11 +108,32 @@
 </div>
 <script>
     var bookedDates = <?= json_encode($booked_dates) ?>;
-    var bookingLimit = <?= $booking_limit ?: 1 ?>;
+    var bookedSlots = <?= json_encode($booked_slots) ?>;
+    var timeOptions = <?= json_encode(array_values($stored_times)) ?>;
+    var bookingLimit = <?= (int) $booking_limit ?>;
     var storedDays = <?= json_encode(array_values($stored_days)) ?>;
+
+    // Rebuild the slot list for the chosen date and disable slots already taken.
+    function refreshSlots() {
+        var date = document.getElementById('datepicker').value;
+        var select = document.getElementById('bookingTime');
+        var previous = select.value;
+        select.innerHTML = '<option value="" disabled selected>Select a time slot</option>';
+        timeOptions.forEach(function (slot) {
+            var taken = !!bookedSlots[date + '|' + slot];
+            var option = document.createElement('option');
+            option.value = slot;
+            option.textContent = taken ? slot + ' — taken' : slot;
+            option.disabled = taken;
+            if (option.value === previous && !taken) { option.selected = true; }
+            select.appendChild(option);
+        });
+    }
+
     flatpickr('#datepicker', {
         minDate: 'today',
         dateFormat: 'Y-m-d',
+        onChange: refreshSlots,
         disable: [function (date) {
             var key = flatpickr.formatDate(date, 'Y-m-d');
             var isToday = key === flatpickr.formatDate(new Date(), 'Y-m-d');
@@ -122,6 +142,7 @@
             return isToday || isOffDay || isFull;
         }]
     });
+    document.getElementById('datepicker').addEventListener('change', refreshSlots);
 </script>
 <?php mysqli_close($conn); ?>
 </body>

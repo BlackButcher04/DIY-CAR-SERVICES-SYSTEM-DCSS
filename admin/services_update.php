@@ -1,13 +1,19 @@
 <?php
     include('header_admin.php');
-    $id = $_GET['id'];
+    // Cast, then bind: the id came from the query string unescaped before.
+    $id = (int) ($_GET['id'] ?? 0);
 
-    $service_sql = "SELECT* FROM services
-                    where servicesID = '$id'";
+    $stmt = mysqli_prepare($conn, "SELECT * FROM services WHERE servicesID = ?");
+    mysqli_stmt_bind_param($stmt, "i", $id);
+    mysqli_stmt_execute($stmt);
+    $service = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
 
-    $service_execute = mysqli_query($conn, $service_sql);
+    if (!$service) {
+        echo "<script>alert('That service no longer exists.');window.location.href='services_list.php';</script>";
+        exit;
+    }
 
-    $service = mysqli_fetch_array($service_execute);
     mysqli_close($conn);
 ?>
 

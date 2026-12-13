@@ -11,38 +11,25 @@
 
   dcss_require_post("dashboard_admin.php"); // POST + CSRF, or redirect back
 
-    if (!empty($_POST['id'])) {
-        $bookingID = (int) $_POST['id'];
-        $status    = "In Progress Service";
-
-        // Prepared: the booking id is bound, not interpolated.
-        $query = "UPDATE booking SET status = ? WHERE bookingID = ?";
-        $stmt  = mysqli_prepare($conn, $query);
-        mysqli_stmt_bind_param($stmt, "si", $status, $bookingID);
-        $result = mysqli_stmt_execute($stmt);
-
-        if ($result) {
-            # Update status "Pending Service" Successful
-            $_SESSION['message_ok'] = "Update status Successfully.";
-            echo "<script>
-                    window.location.href = 'dashboard_admin.php';
-                </script>";
-            
-        } else {
-            # Update status "Pending Service" Unsuccessful
-            $_SESSION['message_ok'] = "Update status Unccessful.";
-            echo "<script>
-                    window.location.href = 'dashboard_admin.php';
-                </script>";
-            
-        }
-    } else {
-        # Update status "Pending Service" Unsuccessful
-        $_SESSION['message_ok'] = "Update status Unccessful. No ID found.";
-        echo "<script>
-                window.location.href = 'dashboard_admin.php';
-            </script>";
+    if (empty($_POST['id'])) {
+        $_SESSION['message_error'] = "No booking was chosen.";
+        echo "<script>window.location.href = 'dashboard_admin.php';</script>";
+        mysqli_close($conn);
+        exit;
     }
 
+    // A booking can only start work after it has been checked in.
+    $bookingID = (int) $_POST['id'];
+    $stmt = mysqli_prepare($conn, "UPDATE booking SET status = 'In Progress Service' WHERE bookingID = ? AND status = 'Pending Service'");
+    mysqli_stmt_bind_param($stmt, "i", $bookingID);
+    mysqli_stmt_execute($stmt);
+    $moved = mysqli_stmt_affected_rows($stmt) === 1;
+    mysqli_stmt_close($stmt);
+
+    $_SESSION[$moved ? 'message_ok' : 'message_error'] = $moved
+        ? "Booking #$bookingID moved to In Progress Service."
+        : "Booking #$bookingID is not pending. Refresh the list and try again.";
+
+    echo "<script>window.location.href = 'dashboard_admin.php';</script>";
     mysqli_close($conn);
 ?>

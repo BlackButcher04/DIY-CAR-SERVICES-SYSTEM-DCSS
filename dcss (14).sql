@@ -21,6 +21,12 @@ SET time_zone = "+00:00";
 -- Database: `dcss`
 --
 
+-- Seeds below are sanitised for a fresh install:
+--   * demo passwords are bcrypt hashes, not plaintext;
+--   * admin.passkey and admin.otp are cleared (unused columns);
+--   * toyyibPay credentials are empty — enter them in Admin settings.
+-- Apply database/upgrades/*.sql after a fresh import.
+
 -- --------------------------------------------------------
 
 --
@@ -46,7 +52,7 @@ CREATE TABLE `admin` (
 --
 
 INSERT INTO `admin` (`adminID`, `email`, `pass`, `passkey`, `otp`, `fname`, `lname`, `status`, `phone`) VALUES
-(1, 'admin1234@gmail.com', '$2y$10$8w39bR6e3zCMcF.eBDpfbehH3mIfQDtE.tp5us2m6Uw5gLpFH2QCy', '123', '297686', 'Muhammad', 'Faris Hakimi', 'Admin', '01345678990');
+(1, 'admin1234@gmail.com', '$2y$10$8w39bR6e3zCMcF.eBDpfbehH3mIfQDtE.tp5us2m6Uw5gLpFH2QCy', NULL, NULL, 'Muhammad', 'Faris Hakimi', 'Admin', '01345678990');
 
 -- --------------------------------------------------------
 
@@ -64,7 +70,8 @@ CREATE TABLE `booking` (
   `booking_time` varchar(255) DEFAULT NULL,
   `status` varchar(255) DEFAULT NULL,
   `notes` longtext DEFAULT NULL,
-  `customerID` int(11) DEFAULT NULL
+  `customerID` int(11) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -141,7 +148,7 @@ CREATE TABLE `customer` (
 --
 
 INSERT INTO `customer` (`customerID`, `fname`, `lname`, `pass`, `otp`, `phone`, `email`, `address`) VALUES
-(1, 'Tan', 'Jun Beh', '123', NULL, '01123080723', 'user123@gmail.com', NULL),
+(1, 'Tan', 'Jun Beh', '$2y$12$eUbYlTwfB72QccXFsT6CwOQuCYSYONo9C3LeloGWyKniv77Je85De', NULL, '01123080723', 'user123@gmail.com', NULL),
 (7, 'Muhammad Ismail', 'bin Ali Ghazali', '$2y$10$bRA/EdCbIyFippXY8dcKF.lAjkLfGiFAS7oJYxn5/XfKGCVN3c.yO', NULL, '011123456', 'ismail123@gmail.com', NULL),
 (8, 'Jun Hwa', 'Lim', '$2y$10$pHsawrowX7axkO3ySgdvqONVQLCVaaHaFsY1G3xNF8Gtf0EQEGGjW', '', '01123080722', 'ljhwa2004@gmail.com', NULL),
 (9, 'LIM', 'JUN YIK', '$2y$10$zOB/tnl3E2dP2ysh6rkBZO9g58ym/zGCN/n2wKCnPe0cZbJ6ePqP.', NULL, '0175698967', 'junyik0822@gmail.com', NULL);
@@ -179,7 +186,7 @@ CREATE TABLE `customize` (
 --
 
 INSERT INTO `customize` (`customizeID`, `webtitle`, `logo`, `banner`, `ads_banner1`, `ads_banner2`, `ads_banner3`, `colour`, `description`, `car_limit`, `off_days`, `available_times`, `garage_location`, `garage_email`, `garage_phone`, `longitude`, `latitude`, `secret_key`, `category_code`) VALUES
-(1, 'Wei Car Repair and Service', '../images/Wei Car Repair & Service.png', '../images/photo_2024-10-29_18-39-54.jpg', '../images/1.png', '../images/2.png', '../images/3.png', 'deep-purple', 'Wei Car Repair and Service is a professional auto workshop that offers a range of specialized services to keep vehicles running smoothly. Their key services include engine oil and gearbox oil changes to ensure proper lubrication and performance, brake replacements to maintain safe stopping power, suspension replacements for improved ride comfort and handling, and comprehensive engine repairs to address more complex mechanical issues. With a focus on quality and expertise, Wei Car Repair and Service ensures that vehicles are well-maintained and repaired to the highest standards.                                ', '1', '', '9.00 a.m. - 10.00 a.m.,10.00 a.m. - 11.00 a.m.,11.00 a.m. - 12.00 p.m.,2.00 p.m. - 3.00 p.m.,3.00 p.m. - 4.00 p.m.,4.00 p.m. - 5.00 p.m.', 'No. 19-A, Batu 6 1/4, 06650, Simpang Empat, Kedah, 06650 Simpang Empat', 'weicar88@gmail.com', '04 764 7899', 100.365463, 6.068213, 'lho8y49c-6wog-rz7g-9zjd-pg5n5wk4ezkv', 'dnvrqsrl');
+(1, 'Wei Car Repair and Service', '../images/Wei Car Repair & Service.png', '../images/photo_2024-10-29_18-39-54.jpg', '../images/1.png', '../images/2.png', '../images/3.png', 'deep-purple', 'Wei Car Repair and Service is a professional auto workshop that offers a range of specialized services to keep vehicles running smoothly. Their key services include engine oil and gearbox oil changes to ensure proper lubrication and performance, brake replacements to maintain safe stopping power, suspension replacements for improved ride comfort and handling, and comprehensive engine repairs to address more complex mechanical issues. With a focus on quality and expertise, Wei Car Repair and Service ensures that vehicles are well-maintained and repaired to the highest standards.                                ', '1', '', '9.00 a.m. - 10.00 a.m.,10.00 a.m. - 11.00 a.m.,11.00 a.m. - 12.00 p.m.,2.00 p.m. - 3.00 p.m.,3.00 p.m. - 4.00 p.m.,4.00 p.m. - 5.00 p.m.', 'No. 19-A, Batu 6 1/4, 06650, Simpang Empat, Kedah, 06650 Simpang Empat', 'weicar88@gmail.com', '04 764 7899', 100.365463, 6.068213, '', '');
 
 -- --------------------------------------------------------
 
@@ -249,9 +256,12 @@ ALTER TABLE `admin`
 --
 ALTER TABLE `booking`
   ADD PRIMARY KEY (`bookingID`),
+  ADD UNIQUE KEY `uniq_booking_slot` (`booking_date`,`booking_time`),
+  ADD UNIQUE KEY `uniq_booking_bill` (`bill_num`),
   ADD KEY `carID` (`carID`),
   ADD KEY `servicesID` (`servicesID`),
-  ADD KEY `customerID` (`customerID`);
+  ADD KEY `customerID` (`customerID`),
+  ADD KEY `idx_booking_status` (`status`);
 
 --
 -- Indexes for table `car`

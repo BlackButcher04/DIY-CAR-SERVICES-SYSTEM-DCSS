@@ -2,15 +2,17 @@
     include('header.php');
     unset($_SESSION['car_selected'], $_SESSION['service_selected']);
 
-    // ToyyibPay return: settle the pending booking.
-    if (isset($_GET['status_id'])) {
-        $bill_num = mysqli_real_escape_string($conn, $_GET['billcode'] ?? '');
-        if ((int) $_GET['status_id'] === 1) {
-            mysqli_query($conn, "UPDATE booking SET status = 'Book Successful' WHERE bill_num = '$bill_num'");
-            $_SESSION['message_ok'] = "Thank you! Your payment was successful.";
+    // toyyibPay sends the customer back here with ?billcode=...; the status it
+    // reports is only a hint. dcss_toyyib_settle() verifies the bill with the
+    // gateway and updates the booking once — it never deletes a booking, so a
+    // forged or replayed link cannot destroy paid work or fake a payment.
+    if (isset($_GET['billcode'])) {
+        require_once __DIR__ . '/../assets/payments.php';
+        $returned = dcss_toyyib_settle($conn, $customize, (string) $_GET['billcode']);
+        if ($returned['ok']) {
+            $_SESSION['message_ok'] = $returned['message'];
         } else {
-            mysqli_query($conn, "DELETE FROM booking WHERE bill_num = '$bill_num'");
-            $_SESSION['message_error'] = "Payment failed or was cancelled. Please try again.";
+            $_SESSION['message_error'] = $returned['message'];
         }
     }
 
@@ -75,7 +77,7 @@
 </div>
 <?php
     if (isset($_SESSION['message_error'])) {
-        echo "<script>Swal.fire({icon:'error',title:'Payment unsuccessful',text:'" . htmlspecialchars($_SESSION['message_error']) . "',confirmButtonText:'OK'});</script>";
+        echo "<script>Swal.fire({icon:'info',title:'Payment status',text:'" . htmlspecialchars($_SESSION['message_error']) . "',confirmButtonText:'OK'});</script>";
         unset($_SESSION['message_error'], $_SESSION['message_ok']);
     } elseif (isset($_SESSION['message_ok'])) {
         echo "<script>Swal.fire({icon:'success',title:'Booking confirmed',text:'" . htmlspecialchars($_SESSION['message_ok']) . "',confirmButtonText:'OK'});</script>";
