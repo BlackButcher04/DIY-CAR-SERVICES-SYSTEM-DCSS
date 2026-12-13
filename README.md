@@ -113,6 +113,7 @@ load on every page or icons silently vanish.
 | Payments | The return URL and the gateway callback both verify the bill with toyyibPay; a booking settles at most once and is never deleted |
 | Slots | Re-checked server-side inside a transaction; `UNIQUE(booking_date, booking_time)` plus a 30-minute active-checkout window |
 | Workflow | Every status change carries its precondition (`WHERE status = …`), so a booking cannot skip or rewind, and the completion email sends once |
+| Mail credentials | Kept in their own `mail_settings` row, never echoed back to the browser; encrypted at rest when `DCSS_MAIL_KEY` is set |
 
 Known limits, deliberate:
 
@@ -176,9 +177,25 @@ Everything secret comes from the environment:
 | `DCSS_SMTP_PORT` | SMTP port | `587` |
 | `DCSS_BASE_URL` | Public base URL for payment return/callback | `http://127.0.0.1:8080` |
 | `DCSS_TOYYIB_SANDBOX` | `0` for production toyyibPay | sandbox |
+| `DCSS_MAIL_KEY` | Encrypts the SMTP password saved from the admin page | unset — stored unencrypted |
 
-Without SMTP configured, OTP codes are written to the PHP error log rather than shown in
-the browser — check `logs/php_error.log` or your server's log when testing resets.
+### Mail
+
+Mail settings have two sources, and the page wins:
+
+1. **Admin → Email settings** — host, port, security, username, password and From address,
+   saved in the `mail_settings` table. The password is write-only: saved once, never
+   rendered back.
+2. **`DCSS_SMTP_*` above** — used only while that table is empty, or after **Clear**.
+
+With neither set, one-time codes are written to the PHP error log rather than shown in
+the browser — check `logs/php_error.log` or your server's log when testing resets. The
+same page's **Send test email** reports the real SMTP error instead of guessing.
+
+Set `DCSS_MAIL_KEY` to a long random string to encrypt the stored password
+(AES-256-GCM); without it the password is stored in plain text and the page warns.
+Both the OTP mailer and the "car is ready" email go through `assets/mailer.php`, so
+they share one configuration and one 10-second timeout.
 
 toyyibPay keys and the category code live in the `customize` table and are edited from the
 admin payment settings page.
@@ -205,6 +222,7 @@ php tests/otp_disclosure_test.php  # no code ever appears in a response
 php tests/otp_throttle_test.php    # limiter arithmetic, cooldown recovery, live-code rule
 php tests/hardening_test.php       # slot uniqueness, daily capacity, payment verification, forged links
 php tests/admin_workflow_test.php  # admin sign-in, service edit, status preconditions
+php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send
 ```
 
 They require the server to be running and point at `http://127.0.0.1:8080` unless
@@ -233,7 +251,8 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 │   ├── ratelimit.php       server-side buckets
 │   ├── mail.php            OTP delivery, SMTP or log fallback
 │   ├── booking.php         slots, capacity, atomic reservation
-│   └── payments.php        toyyibPay bill creation + verification
+│   ├── payments.php        toyyibPay bill creation + verification
+│   └── mailer.php          SMTP settings (page + env), PHPMailer, timeouts
 ├── tests/                  regression checks
 ├── database/upgrades/      schema changes after the dump
 ├── images/                 media, with .htaccess denying execution

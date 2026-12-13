@@ -30,6 +30,7 @@
         'website_preferences.php' => ['Website Preferences', 'Branding and storefront content'],
         'operations_settings.php' => ['Operations Settings', 'Availability and location'],
         'payment_account.php' => ['Payment Gateway', 'Where deposits are received'],
+        'email_settings.php' => ['Email Settings', 'Outgoing mail for codes and updates'],
         'account_settings.php' => ['Account Settings', 'Profile and password'],
         'done_report.php' => ['Service Report', 'Printable job record'],
     ];
@@ -84,6 +85,7 @@
             <a href="website_preferences.php" class="nav-item<?= dcss_active('website_preferences.php') ?>"><i data-lucide="palette"></i> Website preferences</a>
             <a href="operations_settings.php" class="nav-item<?= dcss_active('operations_settings.php') ?>"><i data-lucide="sliders-horizontal"></i> Operations</a>
             <a href="payment_account.php" class="nav-item<?= dcss_active('payment_account.php') ?>"><i data-lucide="credit-card"></i> Payment gateway</a>
+            <a href="email_settings.php" class="nav-item<?= dcss_active('email_settings.php') ?>"><i data-lucide="mail"></i> Email settings</a>
 
             <div class="sidebar-label">Account</div>
             <a href="account_settings.php" class="nav-item<?= dcss_active('account_settings.php') ?>"><i data-lucide="user-round"></i> My account</a>

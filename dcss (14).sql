@@ -380,6 +380,27 @@ CREATE TABLE IF NOT EXISTS `otp_throttle` (
   PRIMARY KEY (`bucket`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mail_settings`
+-- One row; empty table means "use DCSS_SMTP_* environment, else log the code".
+--
+
+DROP TABLE IF EXISTS `mail_settings`;
+CREATE TABLE IF NOT EXISTS `mail_settings` (
+  `id` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `host` varchar(190) NOT NULL DEFAULT '',
+  `port` smallint(5) unsigned NOT NULL DEFAULT 587,
+  `secure` varchar(8) NOT NULL DEFAULT 'tls',
+  `username` varchar(190) NOT NULL DEFAULT '',
+  `password_enc` text DEFAULT NULL,
+  `from_email` varchar(190) NOT NULL DEFAULT '',
+  `from_name` varchar(190) NOT NULL DEFAULT '',
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

@@ -10,10 +10,7 @@ if(empty($_SESSION['adminID']))
 include("../connection.php");
 
   dcss_require_post("dashboard_admin.php"); // POST + CSRF, or redirect back
-require '../vendor/autoload.php'; // Load PHPMailer
-
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+require_once __DIR__ . '/../assets/mailer.php'; // shared mail settings + PHPMailer
 
 if (empty($_POST['id'])) {
     $_SESSION['message_error'] = "No booking was chosen.";
@@ -62,32 +59,16 @@ $list = mysqli_fetch_array(mysqli_stmt_get_result($stmt_list));
 mysqli_stmt_close($stmt_list);
 
 if ($list && !empty($list['email'])) {
-    $customerName  = $list['lname'];
-    $serviceName   = $list['service_name'];
-    $serviceDate   = $list['booking_date'];
-    $customerEmail = $list['email'];
+    $sent = dcss_send_mail(
+        $conn,
+        (string) $list['email'],
+        'Service Complete: ' . $list['service_name'],
+        "Hello {$list['lname']},\n\nYour service '{$list['service_name']}' on {$list['booking_date']} is complete and available for pickup. Thank you for choosing us!"
+    );
 
-    $mail = new PHPMailer(true);
-    try {
-        $mail->isSMTP();
-        $mail->Host       = getenv('DCSS_SMTP_HOST') ?: 'smtp.gmail.com';
-        $mail->SMTPAuth   = true;
-        $mail->Username   = getenv('DCSS_SMTP_USER') ?: '';
-        $mail->Password   = getenv('DCSS_SMTP_PASS') ?: '';
-        $mail->SMTPSecure = 'tls';
-        $mail->Port       = (int) (getenv('DCSS_SMTP_PORT') ?: 587);
-
-        $mail->setFrom(getenv('DCSS_SMTP_FROM') ?: (getenv('DCSS_SMTP_USER') ?: 'no-reply@localhost'), 'Service Notification');
-        $mail->addAddress($customerEmail, $customerName);
-        $mail->Subject = "Service Complete: $serviceName";
-        $mail->Body    = "Hello $customerName,\n\nYour service '$serviceName' on $serviceDate is complete and available for pickup. Thank you for choosing us!";
-
-        $mail->send();
-        $_SESSION['message_ok'] .= " Email notification sent.";
-    } catch (Exception $e) {
-        $_SESSION['message_ok'] .= " The email could not be sent; the customer can still see the status.";
-        error_log('done_service: email failed for booking ' . $bookingID . ': ' . $e->getMessage());
-    }
+    $_SESSION['message_ok'] .= $sent['ok']
+        ? ' Email notification sent.'
+        : ' The email could not be sent; the customer can still see the status.';
 }
 
 echo "<script>window.location.href = 'past_booking_list.php';</script>";
