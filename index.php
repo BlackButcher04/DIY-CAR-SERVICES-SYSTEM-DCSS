@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/app/security.php';
+    dcss_session_start();
     include('app/connection.php');
     require_once __DIR__ . '/app/ui.php';
     $customize_sql = "SELECT * FROM customize";
@@ -150,6 +152,7 @@
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px" class="contact-grid">
         <form action="feedback.php" method="POST" class="card card-pad">
+            <?= dcss_csrf_field() ?>
             <div class="stack">
                 <div class="form-grid">
                     <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" name="name" placeholder="Your name" required></div>

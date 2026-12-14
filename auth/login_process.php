@@ -3,6 +3,13 @@
 require_once __DIR__ . '/../app/security.php';
 dcss_session_start();
 
+// The form must carry this session's token; check before any lookup or throttle.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !dcss_csrf_verify()) {
+    http_response_code(403);
+    die("<script>alert('Your session expired. Reload the page and sign in again.');
+        window.location.href='login.php';</script>");
+}
+
 if (isset($_POST["login"])) {
     // Check for blank fields
     if (!empty($_POST['email']) && !empty($_POST['pass'])) {

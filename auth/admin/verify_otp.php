@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/../../app/security.php';
+    dcss_session_start();
     include('../../app/connection.php');
     require_once __DIR__ . '/../../app/ui.php';
     $customize_sql = "SELECT * FROM customize";
@@ -34,6 +36,7 @@
                 <p>We sent a six-digit code to your admin email.</p>
             </div>
             <form action="change_password.php" method="post">
+                <?= dcss_csrf_field() ?>
                 <input type="hidden" name="email" value="<?= htmlspecialchars($_GET['email'] ?? '') ?>">
                 <div class="field">
                     <label for="otp">One-time code</label>

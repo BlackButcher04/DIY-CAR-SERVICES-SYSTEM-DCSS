@@ -3,6 +3,11 @@
     $services_sql = "SELECT * FROM services";
     $execute_services = mysqli_query($conn, $services_sql);
 
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+        http_response_code(403);
+        die("<script>alert('Your session expired. Please try again.');window.location.href='vehicle_list.php';</script>");
+    }
+
     if (empty($_POST)) {
         if (empty($_SESSION['car_selected'])) {
             echo "<script>alert('Choose a vehicle to continue.');window.location.href='vehicle_list.php';</script>";
@@ -45,6 +50,7 @@
 </div>
 
 <form action="booking_schedule.php" method="POST">
+    <?= dcss_csrf_field() ?>
     <div class="tile-grid" style="margin-bottom:20px">
         <?php while ($service = mysqli_fetch_array($execute_services)): ?>
             <label class="tile">

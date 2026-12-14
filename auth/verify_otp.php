@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/../app/security.php';
+    dcss_session_start();
     include('../app/connection.php');
     require_once __DIR__ . '/../app/ui.php';
     $customize_sql = "SELECT * FROM customize";
@@ -49,6 +51,7 @@
                 <h1 style="margin-top:12px">Forgot your password?</h1>
                 <p>Enter the email on your account and we will send a one-time code.</p>
             </div>            <form action="change_password.php" method="post">
+                <?= dcss_csrf_field() ?>
                 <input type="hidden" name="email" value="<?= htmlspecialchars($_GET['email'] ?? '') ?>">
                 <div class="field">
                     <label for="otp">One-time code</label>

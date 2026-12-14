@@ -108,6 +108,17 @@ echo "\nLogin throttle\n";
 // Five failures should lock the session out; a sixth attempt must be refused
 // before it ever reaches the password check.
 $jar = tempnam(sys_get_temp_dir(), 'dcss-cookies');
+// The login form now carries a CSRF token; load it once in the same session.
+$ch = curl_init("$base/auth/login.php");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_COOKIEJAR      => $jar,
+    CURLOPT_COOKIEFILE     => $jar,
+    CURLOPT_TIMEOUT        => 10,
+]);
+$loginPage = (string) curl_exec($ch);
+curl_close($ch);
+$loginToken = preg_match('/name="csrf_token" value="([^"]+)"/', $loginPage, $m) ? $m[1] : '';
 $locked = false;
 for ($i = 0; $i < 7; $i++) {
     $ch = curl_init("$base/auth/login_process.php");
@@ -118,6 +129,7 @@ for ($i = 0; $i < 7; $i++) {
             'login' => 1,
             'email' => 'user123@gmail.com',
             'pass'  => 'definitely-wrong-' . $i,
+            'csrf_token' => $loginToken,
         ]),
         CURLOPT_COOKIEJAR      => $jar,
         CURLOPT_COOKIEFILE     => $jar,

@@ -102,12 +102,12 @@ load on every page or icons silently vanish.
 | --- | --- |
 | Sessions | Hardened cookie params (HttpOnly, SameSite=Lax, Secure over HTTPS), `use_strict_mode`, ID rotated on login |
 | Authorization | Separate `customerID` / `adminID` guards; a customer session does not satisfy an admin page |
-| CSRF | Token on every POST form, `dcss_require_post()` on every state-changing handler |
+| CSRF | Token on every POST form, `dcss_require_post()` / `dcss_csrf_verify()` on every state-changing script — sign-in, sign-up, contact form and booking steps included |
 | Ownership | Vehicle and booking lookups are scoped to the signed-in customer, never a request parameter |
 | Deletes | POST + CSRF + session-scoped, in that order |
-| Uploads | `getimagesize()` validation, jpg/png/webp only, random filenames, PHP execution denied in `images/` |
-| SQL | Prepared statements; ids cast to `int` |
-| OTP | `random_int`, 10-minute expiry, 5-attempt cap, single use, no resend while a code is live |
+| Uploads | Every upload goes through `dcss_save_upload()`: `getimagesize()` validation, jpg/png/webp only, 5 MB cap, random filename, PHP execution denied in `images/` |
+| SQL | Prepared statements; ids cast to `int`; report date filters validated (`Y-m-d`) and bound |
+| OTP | `random_int`, 10-minute expiry, 5-attempt cap, single use, stored as a `password_hash` (never clear text), bound to one purpose (`signin` / `reset`), no resend while a live code exists |
 | Reset | The verified address is bound to the session — the form cannot name another account |
 | Brute force | Session throttle plus server-side buckets per IP, per address and per (address, IP) |
 | Email disclosure | Codes are mailed, never returned in a response; failures log server-side |
@@ -118,6 +118,7 @@ load on every page or icons silently vanish.
 | Slots | Re-checked server-side inside a transaction; `UNIQUE(booking_date, booking_time)` plus a 30-minute active-checkout window |
 | Workflow | Every status change carries its precondition (`WHERE status = …`), so a booking cannot skip or rewind, and the completion email sends once |
 | Mail credentials | Kept in their own `mail_settings` row, never echoed back to the browser; encrypted at rest when `DCSS_MAIL_KEY` is set |
+| HTTP exposure | `app/`, `tests/`, `database/`, `vendor/` and `admin/tcpdf/` deny direct requests via `.htaccess` |
 
 Known limits, deliberate:
 
@@ -128,6 +129,8 @@ Known limits, deliberate:
 - The `app/connection.php` root/root default, and the sample data in `dcss (14).sql`, must be
   replaced before any real deployment. The gateway credentials committed in the old dump
   were rotated out on 2026-12-14 — enter fresh ones in Admin → Payment settings.
+- `.htaccess` denials apply on Apache; on nginx deny the same folders in the server block.
+  `composer install` may recreate `vendor/` without its `.htaccess` — re-add it after installing.
 
 ---
 
@@ -228,6 +231,7 @@ php tests/hardening_test.php       # slot uniqueness, daily capacity, payment ve
 php tests/admin_workflow_test.php  # admin sign-in, service edit, status preconditions
 php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send
 php tests/links_test.php           # static: every .php reference resolves (no server needed)
+php tests/security_hardening_test.php # CSRF on every POST, hashed + purpose-bound OTPs, safe uploads, bound report dates
 ```
 
 They require the server to be running and point at `http://127.0.0.1:8080` unless

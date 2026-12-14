@@ -6,6 +6,12 @@ require_once __DIR__ . '/../../app/ratelimit.php';
 dcss_session_start();
 include "../../app/connection.php"; // Include your database connection file
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !dcss_csrf_verify()) {
+    http_response_code(403);
+    die("<script>alert('Your session expired. Reload the page and try again.');
+    window.location.href='login.php';</script>");
+}
+
 require '../../vendor/autoload.php'; // Include PHPMailer autoload file
 
 #Retrieve data of design set by garage from database
@@ -25,7 +31,7 @@ if (isset($_POST['email'])) {
     {
         die("<script>
             alert('Email and password are required.');
-            window.location.href='../login.php';
+            window.location.href='login.php';
         </script>");
     }
     
@@ -68,9 +74,9 @@ if (isset($_POST['email'])) {
             // Random, single-use, 10 minutes — see ../../app/otp.php. Skipped when
             // a live code already exists, so signing in repeatedly cannot flood
             // the inbox; the code already sent still works.
-            $otp = dcss_otp_live($conn, 'admin', $email)
+            $otp = dcss_otp_live($conn, 'admin', $email, 'signin')
                 ? null
-                : dcss_issue_otp($conn, 'admin', $email);
+                : dcss_issue_otp($conn, 'admin', $email, purpose: 'signin');
 
             if ($otp === null) {
                 // A live code is in force: go straight to the entry form.
@@ -119,19 +125,19 @@ if (isset($_POST['email'])) {
                 } catch (Exception $e) {
                     die("<script>
                             alert('Failed to send OTP email. Error: {$mail->ErrorInfo}');
-                            window.location.href='../login.php';
+                            window.location.href='login.php';
                         </script>");
                 } */
     } else {
         die("<script>
                 alert('Invalid email format.');
-                window.location.href='../login.php';
+                window.location.href='login.php';
             </script>");
     }
 } else {
     die("<script>
                 alert('Email is required.');
-                window.location.href='../login.php';
+                window.location.href='login.php';
             </script>");
 }
 

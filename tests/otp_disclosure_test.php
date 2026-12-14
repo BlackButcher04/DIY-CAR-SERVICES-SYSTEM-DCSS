@@ -80,11 +80,12 @@ foreach ([
     @unlink($jar);
 }
 
-// Admin sign-in step 1 (its form carries no CSRF token by design).
+// Admin sign-in step 1 (POST + the CSRF token from its form).
 [$page, $jar] = open("$base/auth/admin/login.php");
 $body = postWithJar("$base/auth/admin/login_process.php", [
     'email' => 'admin1234@gmail.com',
     'pass'  => 'wrong-on-purpose',
+    'csrf_token' => tokenFrom($page),
 ], $jar);
 check('auth/admin/login_process.php: response leaks no code', !containsCode($body), substr(strip_tags($body), 0, 60));
 @unlink($jar);

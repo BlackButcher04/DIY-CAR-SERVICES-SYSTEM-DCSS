@@ -57,8 +57,8 @@ if ($maySend) {
 
     // One message per live code: a resend would only duplicate the same inbox
     // volume, and the requester can already use the code they hold.
-    if ($exists && !dcss_otp_live($conn, 'customer', $email)) {
-        $otp = dcss_issue_otp($conn, 'customer', $email);
+    if ($exists && !dcss_otp_live($conn, 'customer', $email, 'reset')) {
+        $otp = dcss_issue_otp($conn, 'customer', $email, purpose: 'reset');
         if ($otp !== null) {
             dcss_send_otp_email($conn, $email, $otp, 'Your password reset code');
         }

@@ -2,6 +2,11 @@
     include('header.php');
     require_once __DIR__ . '/../app/booking.php';
 
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+        http_response_code(403);
+        die("<script>alert('Your session expired. Please try again.');window.location.href='booking_type.php';</script>");
+    }
+
     if (empty($_POST)) {
         if (empty($_SESSION['service_selected'])) {
             echo "<script>alert('Choose a service first.');window.location.href='booking_type.php';</script>";

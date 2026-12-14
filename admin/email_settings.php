@@ -57,7 +57,7 @@
             <div class="form-grid">
                 <div class="field">
                     <label for="host">SMTP host</label>
-                    <input id="host" type="text" name="host" value="<?= htmlspecialchars((string) $cfg['host']) ?>" placeholder="smtp.gmail.com" required>
+                    <input id="host" type="text" name="host" value="<?= htmlspecialchars((string) $cfg['host']) ?>" placeholder="e.g. smtp.gmail.com" required>
                     <span class="hint">Hostname or IP of the mail server.</span>
                 </div>
                 <div class="field">
@@ -75,7 +75,7 @@
                 </div>
                 <div class="field">
                     <label for="username">Username</label>
-                    <input id="username" type="text" name="username" value="<?= htmlspecialchars((string) $cfg['username']) ?>" placeholder="you@gmail.com" required>
+                    <input id="username" type="text" name="username" value="<?= htmlspecialchars((string) $cfg['username']) ?>" placeholder="e.g. you@gmail.com" required>
                 </div>
                 <div class="field">
                     <label for="password">Password</label>
@@ -89,7 +89,7 @@
                 </div>
                 <div class="field">
                     <label for="from_name">From name</label>
-                    <input id="from_name" type="text" name="from_name" value="<?= htmlspecialchars($cfg['source'] === 'db' ? (string) $cfg['from_name'] : '') ?>" placeholder="<?= htmlspecialchars((string) $cfg['from_name']) ?>">
+                    <input id="from_name" type="text" name="from_name" value="<?= htmlspecialchars($cfg['source'] === 'db' ? (string) $cfg['from_name'] : '') ?>" placeholder="e.g. Company Name">
                 </div>
             </div>
 

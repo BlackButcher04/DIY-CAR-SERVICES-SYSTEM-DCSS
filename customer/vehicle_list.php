@@ -40,6 +40,7 @@
                     </div>
                     <div class="foot">
                         <form action="booking_type.php" method="post" class="grow">
+                            <?= dcss_csrf_field() ?>
                             <input type="hidden" name="id" value="<?= htmlspecialchars($car['carID']) ?>">
                             <button class="btn btn-sm btn-brand btn-block" type="submit" name="book">Book service</button>
                         </form>

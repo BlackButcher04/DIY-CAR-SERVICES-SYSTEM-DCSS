@@ -111,14 +111,25 @@ $workID  = $makeBooking('In Progress Service', $slotC);
 
 echo "Admin sign in\n";
 
-[$status, $body] = http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'TestAdmin123!']);
-check('step one accepts the password', str_contains($body, 'auth/admin/receive_otp.php') || str_contains($body, 'window.location'), "http=$status");
+[, $loginPage] = http('GET', "$base/auth/admin/login.php");
+$loginToken = csrf_from($loginPage);
 
-$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"));
-$otp = (string) ($otpRow['otp'] ?? '');
-check('a one-time code was issued', preg_match('/^\d{6}$/', $otp) === 1, $otp);
+[$status, $body] = http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'TestAdmin123!', 'csrf_token' => $loginToken]);
+check('step one accepts the password', str_contains($body, 'receive_otp.php') || str_contains($body, 'window.location'), "http=$status");
 
-[$status, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp]);
+$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp, otp_purpose FROM admin WHERE adminID = $adminID"));
+check('the one-time code is stored hashed, not in clear text', str_starts_with((string) ($otpRow['otp'] ?? ''), '$2y$') && ($otpRow['otp_purpose'] ?? '') === 'signin');
+
+// The code travels by email, not the database: seed a known hash for a fixed
+// code instead of reading the secret out of the row.
+$otp = '424242';
+$otpHash = password_hash($otp, PASSWORD_DEFAULT);
+$seed = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'signin', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+mysqli_stmt_bind_param($seed, 'si', $otpHash, $adminID);
+mysqli_stmt_execute($seed);
+mysqli_stmt_close($seed);
+
+[$status, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp, 'csrf_token' => $loginToken]);
 check('step two accepts the code', str_contains($body, 'dashboard.php'), "http=$status");
 
 [$status, $body] = http('GET', "$base/admin/dashboard.php");

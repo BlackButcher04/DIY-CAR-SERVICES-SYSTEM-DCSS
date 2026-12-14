@@ -4,6 +4,12 @@ require_once __DIR__ . '/../../app/security.php';
 require_once __DIR__ . '/../../app/otp.php';
 dcss_session_start();
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !dcss_csrf_verify()) {
+    http_response_code(403);
+    die("<script>alert('Your session expired. Start again from the admin sign-in page.');
+    window.location.href='login.php';</script>");
+}
+
 if (!dcss_login_allowed()) {
     die("<script>alert('Too many attempts. Try again in 15 minutes.');
     window.history.back();</script>");
@@ -23,7 +29,7 @@ include('../../app/connection.php');
 
 // Verified through the shared consumer, so expiry, the attempt cap and
 // single-use all actually apply to this flow.
-if (!dcss_consume_otp($conn, 'admin', $email, $otp)) {
+if (!dcss_consume_otp($conn, 'admin', $email, $otp, purpose: 'signin')) {
     dcss_login_failed();
     die("<script>alert('That code is invalid or has expired.');
     window.location.href='login.php';</script>");

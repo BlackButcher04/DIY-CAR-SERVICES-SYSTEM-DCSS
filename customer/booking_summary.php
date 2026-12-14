@@ -1,6 +1,11 @@
 <?php
     include('header.php');
 
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+        http_response_code(403);
+        die("<script>alert('Your session expired. Please try again.');window.location.href='booking_schedule.php';</script>");
+    }
+
     if (isset($_POST['next'])) {
         $_SESSION['date_selected'] = mysqli_real_escape_string($conn, $_POST['date']);
         $_SESSION['time_selected'] = mysqli_real_escape_string($conn, $_POST['time']);

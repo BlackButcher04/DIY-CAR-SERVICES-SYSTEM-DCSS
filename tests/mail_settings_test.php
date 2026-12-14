@@ -76,11 +76,21 @@ $adminID = (int) mysqli_insert_id($conn);
 
 echo "Admin sign in\n";
 
-http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'MailerAdmin123!']);
-$otp = (string) (mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"))['otp'] ?? '');
-check('a one-time code was issued', preg_match('/^\d{6}$/', $otp) === 1, $otp);
+[, $loginPage] = http('GET', "$base/auth/admin/login.php");
+$loginToken = csrf_from($loginPage);
 
-[, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp]);
+http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'MailerAdmin123!', 'csrf_token' => $loginToken]);
+$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"));
+check('a one-time code was stored as a hash', str_starts_with((string) ($otpRow['otp'] ?? ''), '$2y$'));
+
+$otp = '424242';
+$otpHash = password_hash($otp, PASSWORD_DEFAULT);
+$seed = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'signin', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+mysqli_stmt_bind_param($seed, 'si', $otpHash, $adminID);
+mysqli_stmt_execute($seed);
+mysqli_stmt_close($seed);
+
+[, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp, 'csrf_token' => $loginToken]);
 check('admin signed in', str_contains($body, 'dashboard.php'));
 
 // ------------------------------------------------------------- the page

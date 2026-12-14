@@ -1,11 +1,25 @@
 <?php
     include('header.php');
-    if(isset($_POST['search'])){
-        $firstdate = mysqli_real_escape_string($conn, $_POST['from']);
-        $seconddate = mysqli_real_escape_string($conn, $_POST['to']);
-    } else {
-        $firstdate = null;
-        $seconddate = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+        http_response_code(403);
+        die("<script>alert('Your session expired. Reload the page and try again.');window.location.href='past_booking_list.php';</script>");
+    }
+
+    // Both dates must be real Y-m-d strings before they go anywhere near SQL.
+    $isDate = static fn($d): bool => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+    $searching = false;
+    $firstdate = null;
+    $seconddate = null;
+    if (isset($_POST['search'])) {
+        $from = (string) ($_POST['from'] ?? '');
+        $to   = (string) ($_POST['to'] ?? '');
+        if ($isDate($from) && $isDate($to)) {
+            $searching = true;
+            $firstdate = $from;
+            $seconddate = $to;
+        } else {
+            $_SESSION['message_error'] = "Choose a valid date range.";
+        }
     }
 ?>
 
@@ -26,11 +40,12 @@
                 <h2>Filter by service date</h2>
                 <p class="small muted">Choose a start and end date to narrow the records.</p>
             </div>
-            <?php if (isset($_POST['search'])): ?>
+            <?php if ($searching): ?>
                 <span class="pill"><i data-lucide="calendar-range"></i> <?= htmlspecialchars($firstdate) ?> to <?= htmlspecialchars($seconddate) ?></span>
             <?php endif; ?>
         </div>
         <form action="#" method="post" class="form-grid" style="grid-template-columns:1fr 1fr auto;align-items:end">
+            <?= dcss_csrf_field() ?>
             <div class="field">
                 <label for="datepicker">From</label>
                 <input type="date" name="from" id="datepicker" value="<?= htmlspecialchars($firstdate ?? '') ?>" required>
@@ -63,11 +78,8 @@
                 </thead>
                 <tbody>
                     <?php
-                        if(isset($_POST['search'])){
-                            $firstdate = mysqli_real_escape_string($conn, $_POST['from']);
-                            $seconddate = mysqli_real_escape_string($conn, $_POST['to']);
-                            if(isset($firstdate) and isset($seconddate)){
-                                # Query the booking list
+                        if($searching){
+                                # Query the booking list — the dates are bound parameters.
                                 $query_bookinglist = "
                                 SELECT
                                     booking.bookingID,
@@ -84,10 +96,12 @@
                                 INNER JOIN car ON booking.carID = car.carID
                                 INNER JOIN services ON booking.servicesID = services.servicesID
                                 WHERE booking.status = 'Available for Pickup'
-                                AND (booking.booking_date BETWEEN '$firstdate' AND '$seconddate')";
+                                AND (booking.booking_date BETWEEN ? AND ?)";
 
-                                # Execute the query
-                                $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
+                                $stmt_list = mysqli_prepare($conn, $query_bookinglist);
+                                mysqli_stmt_bind_param($stmt_list, 'ss', $firstdate, $seconddate);
+                                mysqli_stmt_execute($stmt_list);
+                                $execute_bookinglist = mysqli_stmt_get_result($stmt_list);
 
                                 # Fill the data queried
                                 while($list = mysqli_fetch_array($execute_bookinglist))
@@ -104,10 +118,6 @@
                         </tr>
                     <?php
                                 }
-                            } else {
-                                $_SESSION['message_error'] = "Please select a date";
-                                header('Location:past_booking_list.php');
-                            }
                         } else {
                             # Query the booking list
                             $query_bookinglist = "

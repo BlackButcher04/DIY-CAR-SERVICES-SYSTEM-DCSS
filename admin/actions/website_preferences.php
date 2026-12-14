@@ -115,43 +115,46 @@
             $ads2_filename   = $_POST['old_ads2'];
             $ads3_filename   = $_POST['old_ads3'];
     
-            // Check if new logo is uploaded
+            // Each upload goes through dcss_save_upload(): the file must really be
+            // a JPG/PNG/WebP (getimagesize), it is capped at 5 MB, and it is stored
+            // under a random name with a safe extension — never the client's
+            // filename. A rejected file dies with an alert and no change is saved.
             if (!empty($_FILES['logo']['name'])) {
-                $target_logo = "../images/" . basename($_FILES['logo']['name']);
-                if (move_uploaded_file($_FILES['logo']['tmp_name'], $target_logo)) {
-                    $logo_filename = $target_logo;
+                $saved = dcss_save_upload($_FILES['logo']);
+                if ($saved !== null) {
+                    $logo_filename = $saved;
                 }
             }
-    
+
             // Check if new banner is uploaded
             if (!empty($_FILES['banner']['name'])) {
-                $target_banner = "../images/" . basename($_FILES['banner']['name']);
-                if (move_uploaded_file($_FILES['banner']['tmp_name'], $target_banner)) {
-                    $banner_filename = $target_banner;
+                $saved = dcss_save_upload($_FILES['banner']);
+                if ($saved !== null) {
+                    $banner_filename = $saved;
                 }
             }
 
             // Check if new ads1 is uploaded
             if (!empty($_FILES['ads1']['name'])) {
-                $target_ads1 = "../images/" . basename($_FILES['ads1']['name']);
-                if (move_uploaded_file($_FILES['ads1']['tmp_name'], $target_ads1)) {
-                    $ads1_filename = $target_ads1;
+                $saved = dcss_save_upload($_FILES['ads1']);
+                if ($saved !== null) {
+                    $ads1_filename = $saved;
                 }
             }
 
             // Check if new ads2 is uploaded
             if (!empty($_FILES['ads2']['name'])) {
-                $target_ads2 = "../images/" . basename($_FILES['ads2']['name']);
-                if (move_uploaded_file($_FILES['ads2']['tmp_name'], $target_ads2)) {
-                    $ads2_filename = $target_ads2;
+                $saved = dcss_save_upload($_FILES['ads2']);
+                if ($saved !== null) {
+                    $ads2_filename = $saved;
                 }
             }
 
-            // Check if new ads2 is uploaded
+            // Check if new ads3 is uploaded
             if (!empty($_FILES['ads3']['name'])) {
-                $target_ads3 = "../images/" . basename($_FILES['ads3']['name']);
-                if (move_uploaded_file($_FILES['ads3']['tmp_name'], $target_ads3)) {
-                    $ads3_filename = $target_ads3;
+                $saved = dcss_save_upload($_FILES['ads3']);
+                if ($saved !== null) {
+                    $ads3_filename = $saved;
                 }
             }
     

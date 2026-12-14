@@ -10,13 +10,19 @@ $customize_sql = "SELECT * FROM customize";
 $customize_execute = mysqli_query($conn, $customize_sql);
 $customize = mysqli_fetch_array($customize_execute);
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+    http_response_code(403);
+    die("<script>alert('Your session expired. Request a new code.');
+    window.location.href='forgot_password.php';</script>");
+}
+
 // Check if the email and OTP are set in the POST request
 if (isset($_POST['email']) && isset($_POST['otp'])) {
     $email = $_POST['email'];
     $otp = $_POST['otp'];
 
     // Expiry, attempt cap and single use are enforced inside the helper.
-    if (dcss_consume_otp($conn, 'customer', $email, (string) $otp)) {
+    if (dcss_consume_otp($conn, 'customer', $email, (string) $otp, purpose: 'reset')) {
 
         // The reset form must prove it came from this verification.
         $_SESSION['reset_email'] = $email;

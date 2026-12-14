@@ -1,6 +1,13 @@
 <?php
-    session_start();
-    include("app/connection.php");
+    require_once __DIR__ . '/app/security.php';
+    dcss_session_start();
+    include('app/connection.php');
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
+        http_response_code(403);
+        die("<script>alert('Your session expired. Reload the page and try again.');
+        window.location.href='index.php';</script>");
+    }
 
     # menyemak kewujudan data POST
     if(isset($_POST['send']))

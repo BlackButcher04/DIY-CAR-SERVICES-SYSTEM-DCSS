@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../app/security.php';
+dcss_session_start();
 if(empty($_SESSION['adminID']))
 {
     die ("<script>alert('Invalid Access. Please login.'); 
@@ -72,8 +73,12 @@ $pdf->SetFooterMargin(15);
 $pdf->AddPage();
 
 // Retrieve date range
-$fromDate = isset($_GET['date1']) ? mysqli_real_escape_string($conn, $_GET['date1']) : null;
-$toDate = isset($_GET['date2']) ? mysqli_real_escape_string($conn, $_GET['date2']) : null;
+// Only real Y-m-d strings are used, and they are bound, never concatenated.
+$rawFrom = (string) ($_GET['date1'] ?? '');
+$rawTo   = (string) ($_GET['date2'] ?? '');
+$isDate  = static fn($d): bool => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+$fromDate = $isDate($rawFrom) ? $rawFrom : '';
+$toDate   = $isDate($rawTo) ? $rawTo : '';
 
 // Header info
 $html = "
@@ -110,11 +115,16 @@ $sql = "
     INNER JOIN services ON booking.servicesID = services.servicesID
     WHERE booking.status = 'Available for Pickup'";
     
-if ($fromDate && $toDate) {
-    $sql .= " AND booking.booking_date BETWEEN '$fromDate' AND '$toDate'";
+$stmt = null;
+if ($fromDate !== '' && $toDate !== '') {
+    $sql .= " AND booking.booking_date BETWEEN ? AND ?";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param('ss', $fromDate, $toDate);
+    $stmt->execute();
+    $result = $stmt->get_result();
+} else {
+    $result = $conn->query($sql);
 }
-
-$result = $conn->query($sql);
 $count = 1;
 $totalBookings = $result->num_rows;
 
@@ -144,6 +154,9 @@ $html .= "
 $pdf->writeHTML($html, true, false, true, false, '');
 
 // Close database connection
+if ($stmt !== null) {
+    $stmt->close();
+}
 $conn->close();
 
 // Output PDF document

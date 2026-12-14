@@ -41,6 +41,7 @@ CREATE TABLE `admin` (
   `otp` varchar(255) DEFAULT NULL,
   `otp_expires_at` datetime DEFAULT NULL,
   `otp_attempts` int(11) NOT NULL DEFAULT 0,
+  `otp_purpose` varchar(16) DEFAULT NULL,
   `fname` varchar(255) DEFAULT NULL,
   `lname` varchar(255) DEFAULT NULL,
   `status` varchar(255) DEFAULT NULL,
@@ -138,6 +139,7 @@ CREATE TABLE `customer` (
   `otp` varchar(255) DEFAULT NULL,
   `otp_expires_at` datetime DEFAULT NULL,
   `otp_attempts` int(11) NOT NULL DEFAULT 0,
+  `otp_purpose` varchar(16) DEFAULT NULL,
   `phone` varchar(255) DEFAULT NULL,
   `email` varchar(255) DEFAULT NULL,
   `address` varchar(255) DEFAULT NULL

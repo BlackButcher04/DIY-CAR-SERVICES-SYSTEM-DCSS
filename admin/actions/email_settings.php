@@ -75,7 +75,7 @@ $port      = (int) ($_POST['port'] ?? 0);
 $secure    = dcss_mail_secure((string) ($_POST['secure'] ?? 'tls'));
 $username  = trim((string) ($_POST['username'] ?? ''));
 $password  = (string) ($_POST['password'] ?? '');
-$fromEmail = trim((string) ($_POST['from_email'] ?? ''));
+$fromEmail = trim((string) ($_POST['from_email'] ?? $username));
 $fromName  = trim((string) ($_POST['from_name'] ?? ''));
 
 $errors = [];

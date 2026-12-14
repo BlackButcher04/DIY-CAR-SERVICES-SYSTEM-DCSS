@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/../app/security.php';
+    dcss_session_start();
     include('../app/connection.php');
     require_once __DIR__ . '/../app/ui.php';
     $customize_sql = "SELECT * FROM customize";
@@ -52,6 +54,7 @@
             </div>
 
             <form action="signup_process.php" method="post">
+                <?= dcss_csrf_field() ?>
                 <div class="form-grid">
                     <div class="field">
                         <label for="firstName">First name</label>

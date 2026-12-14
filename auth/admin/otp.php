@@ -53,8 +53,8 @@ if ($maySend) {
     $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
     // One message per live code, so an inbox cannot be flooded.
-    if ($exists && !dcss_otp_live($conn, 'admin', $email)) {
-        $otp = dcss_issue_otp($conn, 'admin', $email);
+    if ($exists && !dcss_otp_live($conn, 'admin', $email, 'reset')) {
+        $otp = dcss_issue_otp($conn, 'admin', $email, purpose: 'reset');
         if ($otp !== null) {
             dcss_send_otp_email($conn, $email, $otp, 'Your admin password reset code');
         }
