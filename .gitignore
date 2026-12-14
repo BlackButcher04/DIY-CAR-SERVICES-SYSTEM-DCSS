@@ -1,0 +1,21 @@
+# Audit / screenshot tooling (local only)
+_audit/
+_audit2/
+_audit3/
+
+# Session-seeding helpers used only for screenshots — never ship these
+admin/_snap.php
+customer/_snap.php
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+node_modules/
+
+# Ad-hoc capture output
+_shots/
+
+# Local server configuration — never commit real values (template: .env.example)
+.env
+.env.*
+!.env.example

@@ -1,0 +1,22 @@
+# Uploaded media is data, never code. Deny execution and scripting in this tree.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|php[0-9]|phtml|phar|pl|py|cgi|sh|htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Only real image types are served from here at all.
+<FilesMatch "\.(jpe?g|png|webp|gif)$">
+    Header set X-Content-Type-Options "nosniff"
+</FilesMatch>

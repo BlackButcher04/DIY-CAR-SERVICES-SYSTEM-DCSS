@@ -1,0 +1,10 @@
+# Application code: included from PHP, never requested over HTTP.
+# Apache 2.4:
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+# Apache 2.2 fallback:
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

@@ -1,0 +1,10 @@
+# Composer packages are include-only; nothing in here should be requested over HTTP.
+# Note: `composer install` may recreate vendor/ without this file — re-add it
+# (or set the same rule in the web-server config) after installing dependencies.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
