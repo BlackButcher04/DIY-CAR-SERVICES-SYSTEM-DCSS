@@ -8,9 +8,13 @@
  *
  * Needs the app served (default http://127.0.0.1:8080, override with
  * DCSS_BASE_URL) and the database reachable with the app's credentials.
- * Assumes no DCSS_MAIL_KEY / DCSS_SMTP_* on the server process, so the stored
- * password takes the "raw:" path and mail falls back to "not configured".
- * Creates a throwaway admin and removes it, and leaves mail_settings empty.
+ * Assumes no DCSS_MAIL_KEY on the server process, so the stored password takes
+ * the "raw:" path and the page reports mail as not configured.
+ *
+ * Safety: this test briefly saves a throwaway row in `mail_settings`. If that
+ * table already holds saved SMTP settings (a row with a host) the test refuses
+ * to run — it will never overwrite real configuration. Any other row it finds
+ * is snapshotted and put back exactly as it was when the test ends.
  */
 
 $base = rtrim(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080', '/');
@@ -58,15 +62,51 @@ function csrf_from(string $html): string
 
 $adminEmail = 'mailer-admin@example.invalid';
 
-$cleanup = static function () use ($conn, $adminEmail, $jar): void {
+// Safety: never overwrite SMTP settings an admin has already saved.
+$existingRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT * FROM mail_settings WHERE id = 1'));
+if ($existingRow && trim((string) ($existingRow['host'] ?? '')) !== '') {
+    fwrite(STDERR, "  SKIP  mail_settings already holds saved SMTP settings — refusing to overwrite them.\n");
+    fwrite(STDERR, "        Clear the row in Admin -> Email settings first, or run this test against a scratch database.\n");
+    @unlink($jar);
+    exit(0);
+}
+$snapshot = $existingRow ?: null;
+
+$cleanup = static function () use ($conn, $adminEmail, $jar, $snapshot): void {
     mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
-    mysqli_query($conn, 'DELETE FROM mail_settings WHERE id = 1');
+    if ($snapshot !== null) {
+        // Put the row back exactly as it was found.
+        $stmt = mysqli_prepare(
+            $conn,
+            'INSERT INTO mail_settings (id, host, port, secure, username, password_enc, from_email, from_name)
+             VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE host = VALUES(host), port = VALUES(port), secure = VALUES(secure),
+                 username = VALUES(username), password_enc = VALUES(password_enc),
+                 from_email = VALUES(from_email), from_name = VALUES(from_name)'
+        );
+        $host = (string) $snapshot['host'];
+        $port = (int) $snapshot['port'];
+        $secure = (string) $snapshot['secure'];
+        $username = (string) $snapshot['username'];
+        $passwordEnc = (string) ($snapshot['password_enc'] ?? '');
+        $fromEmail = (string) $snapshot['from_email'];
+        $fromName = (string) $snapshot['from_name'];
+        mysqli_stmt_bind_param($stmt, 'sisssss', $host, $port, $secure, $username, $passwordEnc, $fromEmail, $fromName);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_close($stmt);
+    } else {
+        mysqli_query($conn, 'DELETE FROM mail_settings WHERE id = 1');
+    }
     if (is_file($jar)) {
         @unlink($jar);
     }
 };
 register_shutdown_function($cleanup);
-$cleanup();
+
+// Clean the starting state: no leftover test admin, no row for the test to trip over.
+// (The snapshot above is what gets restored at the end.)
+mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
+mysqli_query($conn, 'DELETE FROM mail_settings WHERE id = 1');
 
 $hash = password_hash('MailerAdmin123!', PASSWORD_DEFAULT);
 mysqli_query($conn, "INSERT INTO admin (email, pass, fname, lname, status, phone) VALUES ('$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', 'Mailer', 'Admin', 'Admin', '000')");

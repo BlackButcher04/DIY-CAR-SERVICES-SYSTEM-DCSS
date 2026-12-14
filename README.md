@@ -256,7 +256,7 @@ php tests/otp_disclosure_test.php  # no code ever appears in a response
 php tests/otp_throttle_test.php    # limiter arithmetic, cooldown recovery, live-code rule
 php tests/hardening_test.php       # slot uniqueness, daily capacity, payment verification, forged links
 php tests/admin_workflow_test.php  # admin sign-in, service edit, status preconditions
-php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send
+php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send (skips if real SMTP settings are saved)
 php tests/links_test.php           # static: every .php reference resolves (no server needed)
 php tests/security_hardening_test.php # CSRF on every POST, hashed + purpose-bound OTPs, safe uploads, bound report dates
 php tests/env_test.php             # .env loader: parsing, precedence, missing file (no server needed)
