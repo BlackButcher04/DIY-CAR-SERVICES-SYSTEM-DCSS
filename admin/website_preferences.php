@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
 
     if(empty($_SESSION['adminID']))
     {
@@ -13,7 +13,7 @@
     $record = mysqli_fetch_assoc($record_execute);
 ?>
 
-<form action="website_preferences_save.php" method="POST" enctype="multipart/form-data">
+<form action="actions/website_preferences.php" method="POST" enctype="multipart/form-data">
 <?= dcss_csrf_field() ?>
     <div class="page-head">
         <div>

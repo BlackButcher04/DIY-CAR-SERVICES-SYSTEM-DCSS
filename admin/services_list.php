@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
 ?>
 
 <div class="page-head">
@@ -50,7 +50,7 @@
                         <td>
                             <div class="actions">
                                 <a class="btn btn-sm btn-soft btn-icon" href="services_update.php?id=<?= htmlspecialchars($services['servicesID']) ?>" aria-label="Edit <?= htmlspecialchars($services['service_name']) ?>"><i data-lucide="pencil"></i></a>
-                                <form method="POST" action="services_delete.php" onsubmit="return confirm('Delete this service?')">
+                                <form method="POST" action="actions/services_delete.php" onsubmit="return confirm('Delete this service?')">
                                     <?= dcss_csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= (int) $services['servicesID'] ?>">
                                     <button type="submit" class="btn btn-sm btn-danger btn-icon" aria-label="Delete <?= htmlspecialchars($services['service_name']) ?>"><i data-lucide="trash-2"></i></button>

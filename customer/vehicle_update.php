@@ -2,7 +2,7 @@
 include('header.php');
 if (empty($_GET['id']) || empty($_SESSION['customerID'])) {
     die("<script>alert('Invalid Access');
-    window.location.href = '../logout.php';</script>");
+    window.location.href = '../auth/logout.php';</script>");
 }
 $id = (int) $_GET['id'];
 $user = (int) $_SESSION['customerID']; // identity comes from the session, never the URL
@@ -30,7 +30,7 @@ $mileages = ['0 - 20,000','20,001 - 40,000','40,001 - 60,000','60,001 - 80,000',
     </div>
 </div>
 
-<form action="vehicle_update_process.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
+<form action="actions/vehicle_update.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
 <?= dcss_csrf_field() ?>
     <input type="hidden" name="id" value="<?= (int) $vehicle['carID'] ?>">
     <div class="form-grid">

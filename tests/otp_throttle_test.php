@@ -16,9 +16,9 @@ function check(string $name, bool $ok, string $detail = ''): void
     echo "  FAIL  $name" . ($detail ? "  ($detail)" : '') . "\n";
 }
 
-require_once __DIR__ . '/../connection.php';
-require_once __DIR__ . '/../assets/ratelimit.php';
-require_once __DIR__ . '/../assets/otp.php';
+require_once __DIR__ . '/../app/connection.php';
+require_once __DIR__ . '/../app/ratelimit.php';
+require_once __DIR__ . '/../app/otp.php';
 
 echo "Rate limiter\n";
 
@@ -38,7 +38,14 @@ mysqli_query($conn, "DELETE FROM otp_throttle WHERE bucket LIKE 'test:%'");
 
 echo "\nAdmin 2FA enforces expiry\n";
 
-$email = 'admin1234@gmail.com';
+// Use the admin account that actually exists — the address can be changed in
+// Account settings, and this test updates the row by email.
+$adminRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT email FROM admin ORDER BY adminID LIMIT 1'));
+$email = (string) ($adminRow['email'] ?? '');
+if ($email === '') {
+    fwrite(STDERR, "No admin row to run the OTP lifecycle against.\n");
+    exit(1);
+}
 mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
 
 $code = dcss_issue_otp($conn, 'admin', $email);

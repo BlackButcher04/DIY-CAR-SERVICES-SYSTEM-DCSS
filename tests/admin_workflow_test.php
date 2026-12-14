@@ -14,7 +14,7 @@ $base = rtrim(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080', '/');
 $failures = 0;
 $jar = tempnam(sys_get_temp_dir(), 'dcss-jar-');
 
-require_once __DIR__ . '/../connection.php';
+require_once __DIR__ . '/../app/connection.php';
 
 function http(string $method, string $url, array $post = []): array
 {
@@ -111,17 +111,17 @@ $workID  = $makeBooking('In Progress Service', $slotC);
 
 echo "Admin sign in\n";
 
-[$status, $body] = http('POST', "$base/send-otp-admin-auth.php", ['email' => $adminEmail, 'pass' => 'TestAdmin123!']);
-check('step one accepts the password', str_contains($body, 'receive-otp-admin-auth.php') || str_contains($body, 'window.location'), "http=$status");
+[$status, $body] = http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'TestAdmin123!']);
+check('step one accepts the password', str_contains($body, 'auth/admin/receive_otp.php') || str_contains($body, 'window.location'), "http=$status");
 
 $otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"));
 $otp = (string) ($otpRow['otp'] ?? '');
 check('a one-time code was issued', preg_match('/^\d{6}$/', $otp) === 1, $otp);
 
-[$status, $body] = http('POST', "$base/login-admin-process.php", ['otp' => $otp]);
-check('step two accepts the code', str_contains($body, 'dashboard_admin.php'), "http=$status");
+[$status, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp]);
+check('step two accepts the code', str_contains($body, 'dashboard.php'), "http=$status");
 
-[$status, $body] = http('GET', "$base/admin/dashboard_admin.php");
+[$status, $body] = http('GET', "$base/admin/dashboard.php");
 check('the dashboard renders for the admin', $status === 200 && str_contains($body, 'Dashboard'), "http=$status");
 $csrf = csrf_from($body);
 check('the dashboard ships a CSRF token', $csrf !== '');
@@ -141,16 +141,16 @@ check('the injected id does not produce a database error', !str_contains($body, 
 
 echo "Status transitions\n";
 
-[$status] = http('POST', "$base/admin/pending_service.php", ['id' => $paidID, 'csrf_token' => $csrf]);
+[$status] = http('POST', "$base/admin/actions/pending_service.php", ['id' => $paidID, 'csrf_token' => $csrf]);
 check('a paid booking can be checked in', status_of($conn, $paidID) === 'Pending Service', status_of($conn, $paidID));
 
-[$status] = http('POST', "$base/admin/pending_service.php", ['id' => $doneID, 'csrf_token' => $csrf]);
+[$status] = http('POST', "$base/admin/actions/pending_service.php", ['id' => $doneID, 'csrf_token' => $csrf]);
 check('a completed booking cannot be rewound to pending', status_of($conn, $doneID) === 'Available for Pickup', status_of($conn, $doneID));
 
-[$status] = http('POST', "$base/admin/done_service.php", ['id' => $workID, 'csrf_token' => $csrf]);
+[$status] = http('POST', "$base/admin/actions/done_service.php", ['id' => $workID, 'csrf_token' => $csrf]);
 check('an in-progress booking can be completed', status_of($conn, $workID) === 'Available for Pickup', status_of($conn, $workID));
 
-[$status, $body] = http('POST', "$base/admin/done_service.php", ['id' => $workID, 'csrf_token' => $csrf]);
+[$status, $body] = http('POST', "$base/admin/actions/done_service.php", ['id' => $workID, 'csrf_token' => $csrf]);
 check('completing twice is refused', status_of($conn, $workID) === 'Available for Pickup' && !str_contains($body, 'Fatal error'), "http=$status");
 
 // ---------------------------------------------------------------- done

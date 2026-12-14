@@ -1,6 +1,6 @@
 <?php
     include('header.php');
-    require_once __DIR__ . '/../assets/booking.php';
+    require_once __DIR__ . '/../app/booking.php';
 
     if (empty($_POST)) {
         if (empty($_SESSION['service_selected'])) {

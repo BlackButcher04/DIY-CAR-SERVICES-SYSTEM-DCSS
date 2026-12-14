@@ -1,6 +1,6 @@
 <?php
-    include('header_admin.php');
-    require_once __DIR__ . '/../assets/mailer.php';
+    include('header.php');
+    require_once __DIR__ . '/../app/mailer.php';
 
     $cfg    = dcss_mail_settings($conn);
     $row    = mysqli_fetch_assoc(mysqli_query($conn, "SELECT * FROM mail_settings WHERE id = 1"));
@@ -51,7 +51,7 @@
         <span class="pill"><i data-lucide="mail"></i> SMTP</span>
     </div>
 
-    <form action="email_settings_save.php" method="POST" autocomplete="off">
+    <form action="actions/email_settings.php" method="POST" autocomplete="off">
 <?= dcss_csrf_field() ?>
         <div class="card-body stack">
             <div class="form-grid">

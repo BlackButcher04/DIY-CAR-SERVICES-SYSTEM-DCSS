@@ -17,7 +17,7 @@ $base = rtrim(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080', '/');
 $failures = 0;
 $jar = tempnam(sys_get_temp_dir(), 'dcss-mail-jar-');
 
-require_once __DIR__ . '/../connection.php';
+require_once __DIR__ . '/../app/connection.php';
 
 function http(string $method, string $url, array $post = []): array
 {
@@ -76,12 +76,12 @@ $adminID = (int) mysqli_insert_id($conn);
 
 echo "Admin sign in\n";
 
-http('POST', "$base/send-otp-admin-auth.php", ['email' => $adminEmail, 'pass' => 'MailerAdmin123!']);
+http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'MailerAdmin123!']);
 $otp = (string) (mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"))['otp'] ?? '');
 check('a one-time code was issued', preg_match('/^\d{6}$/', $otp) === 1, $otp);
 
-[, $body] = http('POST', "$base/login-admin-process.php", ['otp' => $otp]);
-check('admin signed in', str_contains($body, 'dashboard_admin.php'));
+[, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $otp]);
+check('admin signed in', str_contains($body, 'dashboard.php'));
 
 // ------------------------------------------------------------- the page
 
@@ -98,7 +98,7 @@ check('the form ships a CSRF token', $csrf !== '');
 echo "Save\n";
 
 $password = 's3cret-Pass-42';
-[$status] = http('POST', "$base/admin/email_settings_save.php", [
+[$status] = http('POST', "$base/admin/actions/email_settings.php", [
     'action'      => 'save',
     'host'        => '127.0.0.1',
     'port'        => '1',
@@ -124,7 +124,7 @@ check('the password field is write-only', str_contains($body, 'leave blank to ke
 
 echo "Test send\n";
 
-[$status] = http('POST', "$base/admin/email_settings_save.php", ['action' => 'test', 'csrf_token' => $csrf]);
+[$status] = http('POST', "$base/admin/actions/email_settings.php", ['action' => 'test', 'csrf_token' => $csrf]);
 check('the test request is accepted', $status === 200, "http=$status");
 
 [, $body] = http('GET', "$base/admin/email_settings.php");
@@ -134,7 +134,7 @@ check('a failing send is reported, not hidden', str_contains($body, 'Test failed
 
 echo "Clear\n";
 
-http('POST', "$base/admin/email_settings_save.php", ['action' => 'clear', 'csrf_token' => $csrf]);
+http('POST', "$base/admin/actions/email_settings.php", ['action' => 'clear', 'csrf_token' => $csrf]);
 $count = (int) mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) n FROM mail_settings'))['n'];
 check('clear removes the saved row', $count === 0);
 

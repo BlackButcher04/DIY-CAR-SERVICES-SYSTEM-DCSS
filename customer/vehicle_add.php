@@ -14,7 +14,7 @@
     </div>
 </div>
 
-<form action="vehicle_add_process.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
+<form action="actions/vehicle_add.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
 <?= dcss_csrf_field() ?>
     <div class="form-grid">
         <div class="field">

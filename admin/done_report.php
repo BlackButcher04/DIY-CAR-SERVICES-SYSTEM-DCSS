@@ -3,11 +3,11 @@ session_start();
 if(empty($_SESSION['adminID']))
 {
     die ("<script>alert('Invalid Access. Please login.'); 
-    window.location.href = '../logout.php';
+    window.location.href = '../auth/logout.php';
     </script>");
 }
 require_once('tcpdf/tcpdf.php');
-include("../connection.php");
+include("../app/connection.php");
 
 // Retrieve additional details for the report
 $customize_sql = "SELECT webtitle, garage_location, garage_email, garage_phone FROM customize";

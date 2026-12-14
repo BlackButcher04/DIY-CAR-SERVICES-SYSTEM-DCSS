@@ -45,13 +45,13 @@ echo "Password reset endpoint\n";
 
 // The worst hole: a password reset that only needs an email address.
 // Must be rejected without a verified session, whatever the payload.
-[$status, $body] = request('POST', "$base/updatepassword.php", [
+[$status, $body] = request('POST', "$base/auth/update_password.php", [
     'email'            => 'admin1234@gmail.com',
     'new_password'     => 'pwned-by-test',
     'confirm_password' => 'pwned-by-test',
 ]);
 check(
-    'unauthenticated POST to updatepassword.php is refused',
+    'unauthenticated POST to auth/update_password.php is refused',
     !str_contains($body, 'Password changed') && !str_contains($body, 'successfully'),
     "status=$status body=" . substr(strip_tags($body), 0, 80)
 );
@@ -62,13 +62,13 @@ check(
     substr(strip_tags($body), 0, 80)
 );
 
-[$status, $body] = request('POST', "$base/updatepassword-admin.php", [
+[$status, $body] = request('POST', "$base/auth/admin/update_password.php", [
     'email'            => 'admin1234@gmail.com',
     'new_password'     => 'pwned-by-test',
     'confirm_password' => 'pwned-by-test',
 ]);
 check(
-    'unauthenticated POST to updatepassword-admin.php is refused',
+    'unauthenticated POST to auth/admin/update_password.php is refused',
     !str_contains($body, 'Password changed') && !str_contains($body, 'successfully'),
     "status=$status body=" . substr(strip_tags($body), 0, 80)
 );
@@ -76,8 +76,8 @@ check(
 echo "\nState-changing endpoints require POST\n";
 
 foreach ([
-    'customer/vehicle_delete.php?id=3',
-    'admin/services_delete.php?id=15',
+    'customer/actions/vehicle_delete.php?id=3',
+    'admin/actions/services_delete.php?id=15',
 ] as $path) {
     [$status, $body] = request('GET', "$base/$path");
     check(
@@ -92,14 +92,14 @@ echo "\nRole separation\n";
 // Admin-only endpoints used to accept any non-empty session. A request with no
 // admin session must be refused, whatever CSRF token it carries.
 foreach ([
-    'admin/website_preferences_save.php',
-    'admin/operations_settings_save.php',
-    'admin/payment_account_save.php',
+    'admin/actions/website_preferences.php',
+    'admin/actions/operations_settings.php',
+    'admin/actions/payment_account.php',
 ] as $path) {
     [$status, $body] = request('POST', "$base/$path", ['reset' => 1]);
     check(
         "unauthenticated POST $path is refused",
-        $status === 403 || str_contains($body, 'Invalid Access') || str_contains($body, '../logout.php'),
+        $status === 403 || str_contains($body, 'Invalid Access') || str_contains($body, '../auth/logout.php'),
         "status=$status"
     );
 }
@@ -110,7 +110,7 @@ echo "\nLogin throttle\n";
 $jar = tempnam(sys_get_temp_dir(), 'dcss-cookies');
 $locked = false;
 for ($i = 0; $i < 7; $i++) {
-    $ch = curl_init("$base/login_process.php");
+    $ch = curl_init("$base/auth/login_process.php");
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST           => true,

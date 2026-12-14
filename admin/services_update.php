@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
     // Cast, then bind: the id came from the query string unescaped before.
     $id = (int) ($_GET['id'] ?? 0);
 
@@ -32,7 +32,7 @@
         <h2><?= htmlspecialchars($service['service_name']) ?></h2>
         <span class="pill">Service #<?= htmlspecialchars($service['servicesID']) ?></span>
     </div>
-    <form action="services_update_process.php" method="POST" enctype="multipart/form-data" class="card-body stack">
+    <form action="actions/services_update.php" method="POST" enctype="multipart/form-data" class="card-body stack">
 <?= dcss_csrf_field() ?>
         <input type="hidden" name="id" value="<?= htmlspecialchars($service['servicesID']) ?>">
         <div class="form-grid">

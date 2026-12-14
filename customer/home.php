@@ -63,7 +63,7 @@
     <section class="card">
         <div class="card-head">
             <h2>Upcoming bookings</h2>
-            <a class="link small" href="current-booking-record.php">View all</a>
+            <a class="link small" href="current_booking_record.php">View all</a>
         </div>
         <?php if ($upcoming_count === 0): ?>
             <div class="empty">

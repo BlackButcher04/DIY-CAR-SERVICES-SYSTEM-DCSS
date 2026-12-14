@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
     $record_sql = "SELECT* FROM customize";
     $record_execute = mysqli_query($conn, $record_sql);
     $record = mysqli_fetch_assoc($record_execute);
@@ -17,7 +17,7 @@
         <h2>toyyibPay account</h2>
         <span class="pill"><i data-lucide="credit-card"></i> toyyibPay.com</span>
     </div>
-    <form action="payment_account_save.php" method="POST" enctype="multipart/form-data">
+    <form action="actions/payment_account.php" method="POST" enctype="multipart/form-data">
 <?= dcss_csrf_field() ?>
         <div class="card-body stack">
             <div class="notice notice-info"><i data-lucide="info"></i><div>Enter your toyyibPay API Secret Key and Category Code. These credentials are stored as password fields.</div></div>

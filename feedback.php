@@ -1,6 +1,6 @@
 <?php
     session_start();
-    include("connection.php");
+    include("app/connection.php");
 
     # menyemak kewujudan data POST
     if(isset($_POST['send']))

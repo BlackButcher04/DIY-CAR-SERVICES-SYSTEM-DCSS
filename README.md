@@ -13,13 +13,17 @@ PHP 8 / MySQL, server-rendered, no build step.
 | Path | What it is |
 | --- | --- |
 | `index.php` | Marketing site — services, how it works, contact form, map |
-| `login.php`, `signup.php`, `forgotpassword.php` | Customer auth, email OTP flow |
-| `login-admin.php`, `forgotpassword-admin.php` | Admin auth, two-step |
-| `customer/` | Portal — vehicles, booking flow, history, account |
-| `admin/` | Console — dashboard, bookings, catalogue, settings |
-| `assets/` | Design system, security helpers, behaviour, hero art |
+| `feedback.php` | Contact form handler |
+| `payment_callback.php` | toyyibPay server callback (session-free) |
+| `auth/` | Customer auth — sign in, sign up, email OTP, reset, logout |
+| `auth/admin/` | Admin auth — password + OTP sign-in and reset |
+| `customer/` | Portal — pages; POST handlers in `customer/actions/` |
+| `admin/` | Console — pages; POST handlers in `admin/actions/` |
+| `app/` | PHP libraries (connection, security, OTP, mail, booking, payments, UI) |
+| `assets/` | Static only — CSS, JS, hero art, icon SVGs |
 | `images/` | Uploaded and seeded media (non-executable) |
-| `tests/` | Security and OTP regression checks |
+| `tests/` | Regression checks |
+| `database/` | Schema upgrades applied after the dump |
 | `vendor/` | Composer dependencies (PHPMailer, Twilio) |
 | `dcss (14).sql` | Schema + seed data |
 
@@ -61,7 +65,7 @@ DataTables 1.13.7, SweetAlert2 11.10.5, flatpickr 4.6.13, Leaflet 1.9.4, Figtree
 Change a pinned version and you must recompute its hash or the browser refuses it.
 
 Icons are not a CDN dependency. [Keyline Icons](https://keylineicons.com) (MIT) are
-vendored as plain SVG in `assets/icons/` and inlined by `assets/icons.php` during the
+vendored as plain SVG in `assets/icons/` and inlined by `app/icons.php` during the
 response, so they inherit `currentColor` and need no JavaScript. Write
 `<i data-lucide="save"></i>` as before; names that Keyline spells differently are
 translated in `dcss_icon_alias()`. Adding an icon means dropping its SVG into
@@ -80,7 +84,7 @@ Primitives: `.card`, `.kpi-grid` / `.kpi`, `.table`, `.btn` (`-primary`, `-brand
 `-danger`, `-sm`), `.badge-*`, `.pill`, `.field` / `.form-grid`, `.auth`, `.tile`,
 `.skip-link`.
 
-`assets/ui.php` holds the presentation helpers (`dcss_brand()`, `dcss_status_class()`,
+`app/ui.php` holds the presentation helpers (`dcss_brand()`, `dcss_status_class()`,
 `dcss_initials()`, `dcss_money()`, `dcss_active()`). `assets/js/dcss.js` turns
 `<i data-lucide>` into SVG and initialises DataTables, flatpickr and SweetAlert2 — it must
 load on every page or icons silently vanish.
@@ -92,7 +96,7 @@ load on every page or icons silently vanish.
 
 ## Security
 
-`assets/security.php`, `assets/otp.php`, `assets/ratelimit.php`, `assets/mail.php`.
+`app/security.php`, `app/otp.php`, `app/ratelimit.php`, `app/mail.php`.
 
 | Concern | How it is handled |
 | --- | --- |
@@ -121,7 +125,7 @@ Known limits, deliberate:
   costs the worker; a queue is the fix if this grows.
 - An attacker rotating both IP and address can still trigger sends up to the per-IP cap.
   A global send ceiling belongs with the queue.
-- The `connection.php` root/root default, and the sample data in `dcss (14).sql`, must be
+- The `app/connection.php` root/root default, and the sample data in `dcss (14).sql`, must be
   replaced before any real deployment. The gateway credentials committed in the old dump
   were rotated out on 2026-12-14 — enter fresh ones in Admin → Payment settings.
 
@@ -157,7 +161,7 @@ composer install
 
 ### 3. Configuration
 
-Edit `connection.php` with your MySQL credentials, or set the environment:
+Edit `app/connection.php` with your MySQL credentials, or set the environment:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
@@ -194,7 +198,7 @@ same page's **Send test email** reports the real SMTP error instead of guessing.
 
 Set `DCSS_MAIL_KEY` to a long random string to encrypt the stored password
 (AES-256-GCM); without it the password is stored in plain text and the page warns.
-Both the OTP mailer and the "car is ready" email go through `assets/mailer.php`, so
+Both the OTP mailer and the "car is ready" email go through `app/mailer.php`, so
 they share one configuration and one 10-second timeout.
 
 toyyibPay keys and the category code live in the `customize` table and are edited from the
@@ -223,6 +227,7 @@ php tests/otp_throttle_test.php    # limiter arithmetic, cooldown recovery, live
 php tests/hardening_test.php       # slot uniqueness, daily capacity, payment verification, forged links
 php tests/admin_workflow_test.php  # admin sign-in, service edit, status preconditions
 php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send
+php tests/links_test.php           # static: every .php reference resolves (no server needed)
 ```
 
 They require the server to be running and point at `http://127.0.0.1:8080` unless
@@ -238,27 +243,37 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 
 ```
 .
-├── admin/                  workshop console
+├── index.php               landing page
+├── feedback.php            contact form endpoint
+├── payment_callback.php    toyyibPay server callback (session-free)
+├── auth/                   customer auth pages + handlers
+│   └── admin/              admin sign-in (password + OTP) and reset
+├── admin/                  console pages
+│   ├── actions/            POST handlers (same stem as the page they serve)
 │   └── tcpdf/              PDF library
-├── customer/               customer portal
+├── customer/               portal pages
+│   └── actions/            POST handlers (same stem as the page they serve)
+├── app/                    PHP libraries — deny HTTP access (.htaccess)
+│   ├── connection.php      database connection
+│   ├── security.php        sessions, CSRF, uploads, throttles
+│   ├── otp.php             code issue / consume / live checks
+│   ├── ratelimit.php       server-side buckets
+│   ├── mail.php            OTP delivery (calls mailer.php)
+│   ├── mailer.php          SMTP settings (page + env), PHPMailer, timeouts
+│   ├── booking.php         slots, capacity, atomic reservation
+│   ├── payments.php        toyyibPay bill creation + verification
+│   ├── ui.php              presentation helpers
+│   ├── icons.php           SVG inliner
+│   └── theme.php           light/dark theme
 ├── assets/
 │   ├── css/dcss.css        design system
 │   ├── js/dcss.js          icons, tables, pickers, toasts
 │   ├── img/                hero illustration
-│   ├── ui.php              presentation helpers
-│   ├── security.php        sessions, CSRF, uploads, throttles
-│   ├── otp.php             code issue / consume / live checks
-│   ├── ratelimit.php       server-side buckets
-│   ├── mail.php            OTP delivery, SMTP or log fallback
-│   ├── booking.php         slots, capacity, atomic reservation
-│   ├── payments.php        toyyibPay bill creation + verification
-│   └── mailer.php          SMTP settings (page + env), PHPMailer, timeouts
+│   └── icons/              vendored Keyline SVGs
 ├── tests/                  regression checks
 ├── database/upgrades/      schema changes after the dump
 ├── images/                 media, with .htaccess denying execution
 ├── vendor/                 Composer packages
-├── payment_callback.php    server-to-server settlement (no session)
-├── connection.php          database connection
 └── dcss (14).sql           schema + seed data
 ```
 

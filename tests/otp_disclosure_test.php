@@ -68,8 +68,8 @@ echo "No code in any response\n";
 
 // Password reset request, customer and admin.
 foreach ([
-    ['otp-cus.php', 'forgotpassword.php', 'user123@gmail.com'],
-    ['otp-adm.php', 'forgotpassword-admin.php', 'admin1234@gmail.com'],
+    ['auth/otp.php', 'auth/forgot_password.php', 'user123@gmail.com'],
+    ['auth/admin/otp.php', 'auth/admin/forgot_password.php', 'admin1234@gmail.com'],
 ] as [$endpoint, $form, $email]) {
     [$page, $jar] = open("$base/$form");
     $token = tokenFrom($page);
@@ -81,12 +81,12 @@ foreach ([
 }
 
 // Admin sign-in step 1 (its form carries no CSRF token by design).
-[$page, $jar] = open("$base/login-admin.php");
-$body = postWithJar("$base/send-otp-admin-auth.php", [
+[$page, $jar] = open("$base/auth/admin/login.php");
+$body = postWithJar("$base/auth/admin/login_process.php", [
     'email' => 'admin1234@gmail.com',
     'pass'  => 'wrong-on-purpose',
 ], $jar);
-check('send-otp-admin-auth.php: response leaks no code', !containsCode($body), substr(strip_tags($body), 0, 60));
+check('auth/admin/login_process.php: response leaks no code', !containsCode($body), substr(strip_tags($body), 0, 60));
 @unlink($jar);
 
 echo "\n" . ($failures === 0 ? "All checks passed.\n" : "$failures check(s) failed.\n");

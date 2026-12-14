@@ -13,9 +13,9 @@
 $base = rtrim(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080', '/');
 $failures = 0;
 
-require_once __DIR__ . '/../connection.php';
-require_once __DIR__ . '/../assets/booking.php';
-require_once __DIR__ . '/../assets/payments.php';
+require_once __DIR__ . '/../app/connection.php';
+require_once __DIR__ . '/../app/booking.php';
+require_once __DIR__ . '/../app/payments.php';
 
 function request(string $method, string $url, array $post = []): array
 {
@@ -154,7 +154,7 @@ mysqli_query(
 );
 $forgedID = (int) mysqli_insert_id($conn);
 
-[$status, $body] = request('GET', "$base/customer/current-booking-record.php?billcode=$forgedBill&status_id=1");
+[$status, $body] = request('GET', "$base/customer/current_booking_record.php?billcode=$forgedBill&status_id=1");
 check('the legacy forged return URL no longer settles a booking', booking_status($conn, $forgedID) === 'Book Unsuccessful (Unpaid)', "http=$status");
 check('the forged call does not delete the booking', booking_status($conn, $forgedID) !== null);
 

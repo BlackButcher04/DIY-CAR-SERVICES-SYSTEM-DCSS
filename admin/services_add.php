@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
     mysqli_close($conn);
 ?>
 
@@ -18,7 +18,7 @@
         <h2>Service details</h2>
         <span class="pill">New package</span>
     </div>
-    <form action="services_add_process.php" method="POST" enctype="multipart/form-data" class="needs-validation card-body stack" novalidate>
+    <form action="actions/services_add.php" method="POST" enctype="multipart/form-data" class="needs-validation card-body stack" novalidate>
 <?= dcss_csrf_field() ?>
         <div class="form-grid">
             <div class="field">

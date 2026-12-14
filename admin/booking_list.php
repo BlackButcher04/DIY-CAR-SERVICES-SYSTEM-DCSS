@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
 ?>
 
 <div class="page-head">

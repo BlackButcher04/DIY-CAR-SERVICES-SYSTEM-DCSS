@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
 
     # Retrieve data of admin
     $adminID = $_SESSION['adminID'];
@@ -18,7 +18,7 @@
 <div class="booking-split" style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start">
     <section class="card">
         <div class="card-head"><h2>Personal information</h2><i data-lucide="user-round" class="muted"></i></div>
-        <form action="account_update.php" method="post" class="card-body stack">
+        <form action="actions/account_update.php" method="post" class="card-body stack">
 <?= dcss_csrf_field() ?>
             <div class="row" style="gap:14px;margin-bottom:4px">
                 <span class="avatar-lg"><?= dcss_initials($admin['fname'], $admin['lname']) ?></span>
@@ -53,7 +53,7 @@
 
     <section class="card">
         <div class="card-head"><h2>Account security</h2><i data-lucide="lock-keyhole" class="muted"></i></div>
-        <form action="password_reset.php" method="post" class="card-body stack">
+        <form action="actions/password_reset.php" method="post" class="card-body stack">
 <?= dcss_csrf_field() ?>
             <div class="field">
                 <label for="current">Current password</label>

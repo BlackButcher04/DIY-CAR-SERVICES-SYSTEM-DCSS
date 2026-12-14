@@ -1,14 +1,14 @@
 <?php
     # Customer app shell. Session guard + shared chrome for every customer page.
-    require_once __DIR__ . '/../assets/security.php';
+    require_once __DIR__ . '/../app/security.php';
     dcss_session_start();
     if (empty($_SESSION['customerID'])) {
         die("<script>alert('Invalid Access. Please login.');
-        window.location.href = '../logout.php';</script>");
+        window.location.href = '../auth/logout.php';</script>");
     }
 
-    include("../connection.php");
-    require_once __DIR__ . '/../assets/ui.php';
+    include("../app/connection.php");
+    require_once __DIR__ . '/../app/ui.php';
 
     $customize_sql = "SELECT * FROM customize";
     $customize_execute = mysqli_query($conn, $customize_sql);
@@ -29,9 +29,9 @@
         'booking_type.php' => ['Book a Service', 'Choose what your car needs'],
         'booking_schedule.php' => ['Book a Service', 'Pick a date and time'],
         'booking_summary.php' => ['Book a Service', 'Review your booking'],
-        'booking_payment.php' => ['Book a Service', 'Pay the deposit'],
-        'current-booking-record.php' => ['Upcoming Service', 'Bookings in progress or scheduled'],
-        'previous-booking-record.php' => ['Previous Bookings', 'Your service history'],
+        'actions/booking_payment.php' => ['Book a Service', 'Pay the deposit'],
+        'current_booking_record.php' => ['Upcoming Service', 'Bookings in progress or scheduled'],
+        'previous_booking_record.php' => ['Previous Bookings', 'Your service history'],
         'account_settings.php' => ['Account Settings', 'Profile and password'],
     ];
     $here = basename($_SERVER['PHP_SELF']);
@@ -72,16 +72,16 @@
         <nav class="sidebar-nav">
             <div class="sidebar-label">Overview</div>
             <a href="home.php" class="nav-item<?= dcss_active('home.php') ?>"><i data-lucide="layout-dashboard"></i> Home</a>
-            <a href="current-booking-record.php" class="nav-item<?= dcss_active('current-booking-record.php') ?>"><i data-lucide="calendar-clock"></i> Upcoming service</a>
+            <a href="current_booking_record.php" class="nav-item<?= dcss_active('current_booking_record.php') ?>"><i data-lucide="calendar-clock"></i> Upcoming service</a>
 
             <div class="sidebar-label">Garage</div>
             <a href="vehicle_list.php" class="nav-item<?= dcss_active('vehicle_list.php') ?>"><i data-lucide="car"></i> My vehicles</a>
-            <a href="booking_type.php" class="nav-item<?= dcss_active('booking_type.php') ?><?= dcss_active('booking_schedule.php') ?><?= dcss_active('booking_summary.php') ?><?= dcss_active('booking_payment.php') ?>"><i data-lucide="calendar-plus"></i> Book a service</a>
-            <a href="previous-booking-record.php" class="nav-item<?= dcss_active('previous-booking-record.php') ?>"><i data-lucide="history"></i> Previous bookings</a>
+            <a href="booking_type.php" class="nav-item<?= dcss_active('booking_type.php') ?><?= dcss_active('booking_schedule.php') ?><?= dcss_active('booking_summary.php') ?><?= dcss_active('actions/booking_payment.php') ?>"><i data-lucide="calendar-plus"></i> Book a service</a>
+            <a href="previous_booking_record.php" class="nav-item<?= dcss_active('previous_booking_record.php') ?>"><i data-lucide="history"></i> Previous bookings</a>
 
             <div class="sidebar-label">Account</div>
             <a href="account_settings.php" class="nav-item<?= dcss_active('account_settings.php') ?>"><i data-lucide="settings"></i> Account settings</a>
-            <a href="../logout.php" class="nav-item" onclick="return dcss.confirmGo('../logout.php','Log out of your account?')"><i data-lucide="log-out"></i> Log out</a>
+            <a href="../auth/logout.php" class="nav-item" onclick="return dcss.confirmGo('../auth/logout.php','Log out of your account?')"><i data-lucide="log-out"></i> Log out</a>
         </nav>
         <div class="sidebar-foot">
             <a class="user-card" href="account_settings.php">

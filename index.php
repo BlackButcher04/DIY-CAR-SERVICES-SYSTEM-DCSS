@@ -1,6 +1,6 @@
 <?php
-    include('connection.php');
-    require_once __DIR__ . '/assets/ui.php';
+    include('app/connection.php');
+    require_once __DIR__ . '/app/ui.php';
     $customize_sql = "SELECT * FROM customize";
     $sql_execute = mysqli_query($conn, $customize_sql);
     $customize = mysqli_fetch_array($sql_execute);
@@ -47,8 +47,8 @@
         </nav>
         <div class="nav-actions">
             <?= dcss_theme_toggle() ?>
-            <a class="btn btn-ghost btn-sm" href="login.php">Log in</a>
-            <a class="btn btn-primary btn-sm" href="signup.php">Book a service</a>
+            <a class="btn btn-ghost btn-sm" href="auth/login.php">Log in</a>
+            <a class="btn btn-primary btn-sm" href="auth/signup.php">Book a service</a>
         </div>
     </div>
 </header>
@@ -59,8 +59,8 @@
         <h1>Car service,<br><span class="accent">booked in minutes.</span></h1>
         <p class="lede">Choose a service, pick a slot and pay the deposit online. Track every job from drop-off to pickup — no phone calls, no guesswork.</p>
         <div class="cta">
-            <a class="btn btn-primary btn-lg" href="signup.php">Book your first service</a>
-            <a class="btn btn-soft btn-lg" href="login.php">I have an account</a>
+            <a class="btn btn-primary btn-lg" href="auth/signup.php">Book your first service</a>
+            <a class="btn btn-soft btn-lg" href="auth/login.php">I have an account</a>
         </div>
         <div class="proof">
             <div><b>9am–5pm</b>Workshop hours</div>
@@ -128,7 +128,7 @@
             <h2>Kept your car on the road for years.</h2>
             <p>We are a neighbourhood workshop: the same team inspects, repairs and hands back your keys. No call centres, no upsell scripts.</p>
             <div class="row" style="margin-top:24px;gap:14px">
-                <a class="btn btn-brand btn-lg" href="signup.php">Create an account</a>
+                <a class="btn btn-brand btn-lg" href="auth/signup.php">Create an account</a>
                 <a class="btn btn-lg" href="#contact" style="background:transparent;border-color:#33333f;color:#fff">Talk to the workshop</a>
             </div>
         </div>
@@ -184,8 +184,8 @@
             <span>© <?= date('Y') ?> <?= htmlspecialchars($customize['webtitle']) ?></span>
         </div>
         <div class="row">
-            <a href="login.php">Customer login</a>
-            <a href="login-admin.php">Admin</a>
+            <a href="auth/login.php">Customer login</a>
+            <a href="auth/admin/login.php">Admin</a>
             <a href="UserManual.pdf" target="_blank" rel="noopener">User manual</a>
         </div>
     </div>

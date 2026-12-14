@@ -1,5 +1,5 @@
 <?php
-    include('header_admin.php');
+    include('header.php');
 
     $record_sql = "SELECT* FROM customize";
     $record_execute = mysqli_query($conn, $record_sql);
@@ -10,7 +10,7 @@
     $stored_times = explode(",", $record['available_times']);
 ?>
 
-<form action="operations_settings_save.php" method="POST" enctype="multipart/form-data">
+<form action="actions/operations_settings.php" method="POST" enctype="multipart/form-data">
 <?= dcss_csrf_field() ?>
     <div class="page-head">
         <div>

@@ -6,7 +6,7 @@
  *   php tests/otp_smoke_test.php
  *
  * This catches the class of bug where a page calls dcss_* but never includes
- * assets/otp.php — a fatal error invisible to `php -l`.
+ * app/otp.php — a fatal error invisible to `php -l`.
  */
 
 $base = rtrim(getenv('DCSS_BASE_URL') ?: 'http://127.0.0.1:8080', '/');
@@ -53,46 +53,46 @@ function looksLikeFatal(string $body): string
 
 echo "OTP endpoints boot\n";
 
-[$status, $body] = post("$base/otp-adm.php", ['email' => 'admin1234@gmail.com']);
+[$status, $body] = post("$base/auth/admin/otp.php", ['email' => 'admin1234@gmail.com']);
 check(
-    'otp-adm.php runs without a fatal',
+    'auth/admin/otp.php runs without a fatal',
     looksLikeFatal($body) === '',
     "status=$status " . looksLikeFatal($body)
 );
 
-[$status, $body] = post("$base/otp-cus.php", ['email' => 'user123@gmail.com']);
+[$status, $body] = post("$base/auth/otp.php", ['email' => 'user123@gmail.com']);
 check(
-    'otp-cus.php runs without a fatal',
+    'auth/otp.php runs without a fatal',
     looksLikeFatal($body) === '',
     "status=$status " . looksLikeFatal($body)
 );
 
-[$status, $body] = post("$base/send-otp-admin-auth.php", [
+[$status, $body] = post("$base/auth/admin/login_process.php", [
     'email' => 'admin1234@gmail.com',
     'pass'  => 'wrong-on-purpose',
 ]);
 check(
-    'send-otp-admin-auth.php runs without a fatal',
+    'auth/admin/login_process.php runs without a fatal',
     looksLikeFatal($body) === '',
     "status=$status " . looksLikeFatal($body)
 );
 
-[$status, $body] = post("$base/changepassword.php", [
+[$status, $body] = post("$base/auth/change_password.php", [
     'email' => 'user123@gmail.com',
     'otp'   => '000000',
 ]);
 check(
-    'changepassword.php runs without a fatal',
+    'auth/change_password.php runs without a fatal',
     looksLikeFatal($body) === '',
     "status=$status " . looksLikeFatal($body)
 );
 
-[$status, $body] = post("$base/changepassword-admin.php", [
+[$status, $body] = post("$base/auth/admin/change_password.php", [
     'email' => 'admin1234@gmail.com',
     'otp'   => '000000',
 ]);
 check(
-    'changepassword-admin.php runs without a fatal',
+    'auth/admin/change_password.php runs without a fatal',
     looksLikeFatal($body) === '',
     "status=$status " . looksLikeFatal($body)
 );
@@ -100,8 +100,8 @@ check(
 echo "\nOTP lifecycle\n";
 
 // Runs in-process against the real helper, using the same database.
-require_once __DIR__ . '/../connection.php';
-require_once __DIR__ . '/../assets/otp.php';
+require_once __DIR__ . '/../app/connection.php';
+require_once __DIR__ . '/../app/otp.php';
 
 $email = 'user123@gmail.com';
 $cleanup = function () use ($conn, $email) {
