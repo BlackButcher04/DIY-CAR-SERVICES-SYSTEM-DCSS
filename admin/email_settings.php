@@ -19,17 +19,12 @@
 <?php if ($cfg['source'] === 'db' && dcss_mail_configured($cfg)): ?>
     <div class="notice notice-info" style="margin-bottom:16px">
         <i data-lucide="check-circle"></i>
-        <span>Using the settings saved on this page. The <code>DCSS_SMTP_*</code> environment is ignored while a host is set here.</span>
+        <span>Using the SMTP settings saved on this page — the admin console is the only place SMTP is configured.</span>
     </div>
 <?php elseif ($cfg['source'] === 'db'): ?>
     <div class="notice notice-warn" style="margin-bottom:16px">
         <i data-lucide="alert-triangle"></i>
         <span>Saved, but incomplete: a host, username and password are all required before mail is sent.</span>
-    </div>
-<?php elseif ($cfg['source'] === 'env'): ?>
-    <div class="notice notice-info" style="margin-bottom:16px">
-        <i data-lucide="terminal"></i>
-        <span>Currently using the <code>DCSS_SMTP_*</code> environment. Save this form to take over from it.</span>
     </div>
 <?php else: ?>
     <div class="notice notice-warn" style="margin-bottom:16px">
@@ -101,7 +96,7 @@
         <div class="card-foot row" style="justify-content:space-between">
             <div class="row" style="gap:8px">
                 <button class="btn btn-soft" type="submit" name="action" value="clear"
-                        onclick="return confirm('Clear the saved mail settings and fall back to the environment?')">
+                        onclick="return confirm('Clear the saved mail settings? Mail will be off until you save them again.')">
                     <i data-lucide="rotate-ccw"></i> Clear
                 </button>
                 <button class="btn btn-soft" type="submit" name="action" value="test">

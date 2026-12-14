@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/env.php'; // loads a project-root .env, if present
+
 /**
  * Shared security helpers: session bootstrap, CSRF tokens, upload validation,
  * and a small login throttle.

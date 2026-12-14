@@ -3,9 +3,11 @@
  * One place that resolves outgoing-mail settings and builds a configured
  * PHPMailer.
  *
- * Precedence: a host saved from Admin → Email settings wins; when that row is
- * empty the DCSS_SMTP_* environment is used. Either way callers get the same
- * shape, so the OTP sender and the "car is ready" email share one code path.
+ * SMTP settings are owned by the admin console: they come only from the row
+ * saved in Admin → Email settings (mail_settings). With no row the app is
+ * simply not configured — there is no environment fallback, so clearing the
+ * page always turns mail off. Callers get the same shape either way, so the
+ * OTP sender and the "car is ready" email share one code path.
  *
  * The password is stored prefixed:
  *   enc:v1:<base64>  AES-256-GCM, key from DCSS_MAIL_KEY
@@ -86,7 +88,7 @@ function dcss_mail_secure(string $value): string
  *
  * @return array{host:string,port:int,secure:string,username:string,password:string,
  *               from_email:string,from_name:string,source:string}
- *         source is db (saved on the page), env (DCSS_SMTP_*), or none.
+ *         source is db (saved in Admin → Email settings) or none.
  */
 function dcss_mail_settings(mysqli $conn): array
 {
@@ -122,16 +124,6 @@ function dcss_mail_settings(mysqli $conn): array
         $cfg['from_email'] = (string) $row['from_email'];
         $cfg['from_name']  = (string) $row['from_name'];
         $cfg['source']     = 'db';
-    } else {
-        $host = getenv('DCSS_SMTP_HOST');
-        if ($host !== false && $host !== '') {
-            $cfg['host']       = $host;
-            $cfg['port']       = (int) (getenv('DCSS_SMTP_PORT') ?: 587);
-            $cfg['username']   = (string) (getenv('DCSS_SMTP_USER') ?: '');
-            $cfg['password']   = (string) (getenv('DCSS_SMTP_PASS') ?: '');
-            $cfg['from_email'] = (string) (getenv('DCSS_SMTP_FROM') ?: $cfg['username']);
-            $cfg['source']     = 'env';
-        }
     }
 
     // The workshop name is a nicer default sender name than "Workshop".

@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/env.php'; // loads a project-root .env, if present
+
     // Credentials come from the environment. The defaults keep a local Laragon
     // install working out of the box; never deploy with them.
     $servername = getenv('DCSS_DB_HOST') ?: 'localhost';

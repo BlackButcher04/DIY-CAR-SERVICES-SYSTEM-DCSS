@@ -1,0 +1,25 @@
+# Root web-server rules for Apache (ignored by php -S and nginx — see README).
+#
+# Never serve dotfiles: .git/ (source history), .env (real credentials),
+# .env.example, editor leftovers.
+<IfModule mod_alias.c>
+    RedirectMatch 403 (?i)(^|/)\.(git|env)(\.|/|$)
+</IfModule>
+
+# Code and data folders are include-only. Keeping this here (instead of relying
+# only on a .htaccess inside each folder) survives `composer install`
+# rebuilding vendor/ and protects the folders on every Apache setup.
+<IfModule mod_alias.c>
+    RedirectMatch 403 (?i)(^|/)(app|tests|database|vendor|admin/tcpdf)(/|$)
+</IfModule>
+
+# Fallback for a server without mod_alias: at least direct file names.
+<FilesMatch "^\.(env|git)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

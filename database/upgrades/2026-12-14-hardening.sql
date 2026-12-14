@@ -1,6 +1,7 @@
 -- DCSS hardening upgrade — 2026-12-14
 --
--- Apply after importing dcss (14).sql, or to an existing database:
+-- Only for a database created before 2026-12-14 — a fresh install from
+-- database/dcss.sql already contains all of this.
 --   mysql -u root -p dcss < database/upgrades/2026-12-14-hardening.sql
 --
 -- Why:

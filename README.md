@@ -1,10 +1,11 @@
 # DIY Car Services System (DCSS)
 
-Workshop management for **Wei Car Repair and Service**: customers book a service, pay a
+Workshop management for a car service garage: customers book a service, pay a
 deposit online and track the job; the workshop moves each booking through check-in →
 start → finish and emails the customer when the car is ready.
 
-PHP 8 / MySQL, server-rendered, no build step.
+PHP 8 / MySQL, server-rendered. No Composer install and no build step — clone, edit
+`.env`, open the site.
 
 ---
 
@@ -15,6 +16,8 @@ PHP 8 / MySQL, server-rendered, no build step.
 | `index.php` | Marketing site — services, how it works, contact form, map |
 | `feedback.php` | Contact form handler |
 | `payment_callback.php` | toyyibPay server callback (session-free) |
+| `install.php` | One-time web installer (creates the database, schema, seed and first admin) |
+| `.env.example` | Server settings template — copy to `.env` and fill in your own values |
 | `auth/` | Customer auth — sign in, sign up, email OTP, reset, logout |
 | `auth/admin/` | Admin auth — password + OTP sign-in and reset |
 | `customer/` | Portal — pages; POST handlers in `customer/actions/` |
@@ -23,16 +26,15 @@ PHP 8 / MySQL, server-rendered, no build step.
 | `assets/` | Static only — CSS, JS, hero art, icon SVGs |
 | `images/` | Uploaded and seeded media (non-executable) |
 | `tests/` | Regression checks |
-| `database/` | Schema upgrades applied after the dump |
-| `vendor/` | Composer dependencies (PHPMailer, Twilio) |
-| `dcss (14).sql` | Schema + seed data |
+| `database/` | `dcss.sql` (empty schema), `seed.sql` (one neutral workshop row), `upgrades/` — see `database/README.md` |
+| `vendor/` | Bundled dependencies (PHPMailer, Twilio) — committed, no install needed |
 
 ---
 
 ## Features
 
 **Customer**
-- Register, verify by email OTP, sign in, reset password
+- Register, sign in, reset password by email OTP
 - Manage vehicles (plate, brand, model, year, photo), limited per account
 - Book: pick service → slot → review → pay deposit
 - Current and previous bookings with live status
@@ -126,93 +128,118 @@ Known limits, deliberate:
   costs the worker; a queue is the fix if this grows.
 - An attacker rotating both IP and address can still trigger sends up to the per-IP cap.
   A global send ceiling belongs with the queue.
-- The `app/connection.php` root/root default, and the sample data in `dcss (14).sql`, must be
-  replaced before any real deployment. The gateway credentials committed in the old dump
-  were rotated out on 2026-12-14 — enter fresh ones in Admin → Payment settings.
-- `.htaccess` denials apply on Apache; on nginx deny the same folders in the server block.
-  `composer install` may recreate `vendor/` without its `.htaccess` — re-add it after installing.
+- The `app/connection.php` defaults (`root` / `root` / `dcss`) are for local development
+  only; set real `DCSS_DB_*` values in `.env` (or the server environment) before any
+  real deployment, and use a database user that is not root.
+- The repository ships **no data**: `database/dcss.sql` is schema only and
+  `database/seed.sql` is one neutral workshop row. Your own `.env` and any gateway
+  keys or SMTP passwords you enter in the admin console never belong in git.
+- `.htaccess` denials apply on Apache; on nginx add the equivalent deny rules (below).
+  PHP's built-in server ignores `.htaccess`, so use Apache for the intended protection.
 
 ---
 
 ## Getting started
 
+Clone → edit one file → open the site. Nothing else to install.
+
 ### Requirements
 
-- Apache + PHP 8.0+ (XAMPP, Laragon, similar)
+- PHP 8.0+ with `mysqli`, `curl`, `openssl`, `mbstring`
 - MySQL 5.7+ / MariaDB 10.4+
-- Composer
+- A web server — **Apache** is recommended because the bundled `.htaccess` files rely on it
+  (Laragon, XAMPP, …). On nginx add the deny rules from the Security section.
+- No Composer, no Node: PHP libraries are already bundled in `vendor/` and `admin/tcpdf/`.
 
-### 1. Database
+### 1. Clone into your web root
 
-```bash
-mysql -u root -p -e "CREATE DATABASE dcss"
-mysql -u root -p dcss < "dcss (14).sql"
-```
+e.g. `C:\laragon\www\dcss` (Laragon) or `htdocs\dcss` (XAMPP), then start Apache + MySQL.
 
-There is no migration framework: the dump is the schema. If you change a table, change the
-dump too, or a fresh clone will not match the code.
-
-`database/upgrades/` holds later changes with their rollback. The current dump already
-includes them; a database created before 2026-12-14 needs
-`database/upgrades/2026-12-14-hardening.sql` once.
-
-### 2. Dependencies
+### 2. Configure your server — copy `.env.example` to `.env`
 
 ```bash
-composer install
+cp .env.example .env
 ```
 
-### 3. Configuration
-
-Edit `app/connection.php` with your MySQL credentials, or set the environment:
+Open `.env` and fill in your machine's values:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `DCSS_DB_HOST` | MySQL host | `localhost` |
 | `DCSS_DB_USER` | MySQL user | `root` |
-| `DCSS_DB_PASS` | MySQL password | `root` |
+| `DCSS_DB_PASS` | MySQL password | empty (falls back to `root` if unset) |
 | `DCSS_DB_NAME` | Database name | `dcss` |
+| `DCSS_BASE_URL` | Public base URL of this install, no trailing slash (payment return + callback) | `http://127.0.0.1:8080` |
+| `DCSS_TOYYIB_SANDBOX` | `1` = toyyibPay sandbox, `0` = production | `1` |
+| `DCSS_MAIL_KEY` | Optional; encrypts the SMTP password saved from the admin page | unset — stored unencrypted (the page warns) |
 
-Everything secret comes from the environment:
+Rules, highest precedence first: **a real environment variable** (Apache `SetEnv`,
+nginx `fastcgi_param`, system env) → **`.env`** → the default in code. `.env` is listed
+in `.gitignore` and blocked from the web by the root `.htaccess`; never commit it.
+You can skip `.env` entirely and set the same names in your web-server config.
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `DCSS_SMTP_HOST` | SMTP server | unset — **no mail is sent, codes go to the error log** |
-| `DCSS_SMTP_USER` | SMTP username | unset |
-| `DCSS_SMTP_PASS` | SMTP password | unset |
-| `DCSS_SMTP_FROM` | From address | `DCSS_SMTP_USER` |
-| `DCSS_SMTP_PORT` | SMTP port | `587` |
-| `DCSS_BASE_URL` | Public base URL for payment return/callback | `http://127.0.0.1:8080` |
-| `DCSS_TOYYIB_SANDBOX` | `0` for production toyyibPay | sandbox |
-| `DCSS_MAIL_KEY` | Encrypts the SMTP password saved from the admin page | unset — stored unencrypted |
+toyyibPay keys and SMTP credentials are **not** in `.env` — they are configured by the
+admin in the console (below) and stored in the database.
 
-### Mail
+### 3. Open the site — the one-time installer
 
-Mail settings have two sources, and the page wins:
+Open the app root in a browser (e.g. `http://localhost/dcss/`). If the database is not
+set up yet, `install.php` runs once: it creates the database when missing, imports
+`database/dcss.sql` (empty schema) + `database/seed.sql` (one neutral workshop row),
+asks for the first admin email/name/password, signs you in, then closes itself for good
+(once an admin exists it refuses to run).
 
-1. **Admin → Email settings** — host, port, security, username, password and From address,
-   saved in the `mail_settings` table. The password is write-only: saved once, never
-   rendered back.
-2. **`DCSS_SMTP_*` above** — used only while that table is empty, or after **Clear**.
+Prefer the command line? See `database/README.md` for the two `mysql` imports and the
+one-liner that creates an admin without a preset password.
 
-With neither set, one-time codes are written to the PHP error log rather than shown in
-the browser — check `logs/php_error.log` or your server's log when testing resets. The
-same page's **Send test email** reports the real SMTP error instead of guessing.
+### 4. Configure the workshop in the admin console
 
-Set `DCSS_MAIL_KEY` to a long random string to encrypt the stored password
+Sign in at `auth/admin/login.php` (the installer leaves you signed in). Everything below
+is done from the console — no file edits:
+
+- **Website preferences / Operations** — workshop name, branding, map location, time slots,
+  closed days and the daily booking limit.
+- **Service catalogue** — add the services, prices/deposits and photos.
+- **Payment gateway** — your toyyibPay Secret Key and Category Code (sandbox flag: `.env`).
+- **Email settings** — SMTP host, port, security, username, password, From. Save, then
+  **Send test email**. This is the only place SMTP is configured: clearing it turns mail
+  off, there is no environment fallback.
+
+**Mail notes.** While SMTP is not configured, one-time codes are written to the PHP
+error log instead of being shown in the browser (Laragon: `logs/php_error.log`) — that
+is why the installer signs you in, so you can configure SMTP before the next sign-in.
+Set `DCSS_MAIL_KEY` (a long random string) to encrypt the stored SMTP password
 (AES-256-GCM); without it the password is stored in plain text and the page warns.
-Both the OTP mailer and the "car is ready" email go through `app/mailer.php`, so
-they share one configuration and one 10-second timeout.
 
-toyyibPay keys and the category code live in the `customize` table and are edited from the
-admin payment settings page.
-
-### 4. Run
-
-Drop the project in your web root and open `index.php`, or:
+Optional run without Apache:
 
 ```bash
 php -S 127.0.0.1:8080
+```
+
+### Optional: Composer
+
+Not needed to run the app — `vendor/` is committed. Run it only if `vendor/` is
+missing or you want to change dependencies:
+
+```bash
+composer install     # restores exact versions from composer.lock
+composer update      # updates bundled packages (commit vendor/ + composer.lock afterwards)
+```
+
+### Upgrading an existing database
+
+`database/upgrades/` holds changes released after the original schema, each with its
+rollback. A database imported from `database/dcss.sql` already includes them; only
+databases created before a change need that file.
+
+### nginx
+
+Apache reads the bundled `.htaccess` files. On nginx add the equivalent to the server block:
+
+```nginx
+location ~ ^/(app|tests|database|vendor|admin/tcpdf)/ { deny all; }
+location ~ /\.(git|env) { deny all; }
 ```
 
 ---
@@ -232,14 +259,20 @@ php tests/admin_workflow_test.php  # admin sign-in, service edit, status precond
 php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send
 php tests/links_test.php           # static: every .php reference resolves (no server needed)
 php tests/security_hardening_test.php # CSRF on every POST, hashed + purpose-bound OTPs, safe uploads, bound report dates
+php tests/env_test.php             # .env loader: parsing, precedence, missing file (no server needed)
 ```
 
 They require the server to be running and point at `http://127.0.0.1:8080` unless
 `DCSS_BASE_URL` says otherwise.
 
 > `otp_smoke_test.php` and `otp_throttle_test.php` run in-process against the configured
-> database and temporarily modify OTP columns for the seeded accounts, restoring them
+> database and temporarily modify OTP columns for their test accounts, restoring them
 > afterwards. Do not point them at shared or production data.
+>
+> The HTTP suites were written against a development database that still had the demo
+> accounts (`user123@gmail.com`, `admin1234@gmail.com`, …) that used to come with the dump.
+> A fresh install is empty by design, so most HTTP suites need that demo data (or their
+> own fixtures) before they can run; `links_test.php` and `env_test.php` always run.
 
 ---
 
@@ -248,6 +281,9 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 ```
 .
 ├── index.php               landing page
+├── install.php             one-time web installer (closes itself after the first admin)
+├── .env.example            server settings template — copy to .env
+├── .htaccess               root deny rules (dotfiles + code folders)
 ├── feedback.php            contact form endpoint
 ├── payment_callback.php    toyyibPay server callback (session-free)
 ├── auth/                   customer auth pages + handlers
@@ -259,11 +295,12 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 │   └── actions/            POST handlers (same stem as the page they serve)
 ├── app/                    PHP libraries — deny HTTP access (.htaccess)
 │   ├── connection.php      database connection
+│   ├── env.php             optional .env loader (real environment wins)
 │   ├── security.php        sessions, CSRF, uploads, throttles
 │   ├── otp.php             code issue / consume / live checks
 │   ├── ratelimit.php       server-side buckets
 │   ├── mail.php            OTP delivery (calls mailer.php)
-│   ├── mailer.php          SMTP settings (page + env), PHPMailer, timeouts
+│   ├── mailer.php          SMTP settings (admin page), PHPMailer, timeouts
 │   ├── booking.php         slots, capacity, atomic reservation
 │   ├── payments.php        toyyibPay bill creation + verification
 │   ├── ui.php              presentation helpers
@@ -275,10 +312,9 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 │   ├── img/                hero illustration
 │   └── icons/              vendored Keyline SVGs
 ├── tests/                  regression checks
-├── database/upgrades/      schema changes after the dump
+├── database/               dcss.sql (schema), seed.sql (neutral row), upgrades/, README
 ├── images/                 media, with .htaccess denying execution
-├── vendor/                 Composer packages
-└── dcss (14).sql           schema + seed data
+└── vendor/                 bundled PHP packages (committed, no install needed)
 ```
 
 ---
