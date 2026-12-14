@@ -18,6 +18,7 @@ PHP 8 / MySQL, server-rendered. No Composer install and no build step — clone,
 | `payment_callback.php` | toyyibPay server callback (session-free) |
 | `install.php` | One-time web installer (creates the database, schema, seed and first admin) |
 | `.env.example` | Server settings template — copy to `.env` and fill in your own values |
+| `docs/INSTALL.md` | Full installation guide for **Debian 12** (Apache/PHP 8.2/MariaDB) and **Windows** (Laragon/XAMPP) |
 | `auth/` | Customer auth — sign in, sign up, email OTP, reset, logout |
 | `auth/admin/` | Admin auth — password + OTP sign-in and reset |
 | `customer/` | Portal — pages; POST handlers in `customer/actions/` |
@@ -183,14 +184,17 @@ admin in the console (below) and stored in the database.
 
 ### 3. Open the site — the one-time installer
 
-Open the app root in a browser (e.g. `http://localhost/dcss/`). If the database is not
-set up yet, `install.php` runs once: it creates the database when missing, imports
+Open **`install.php`** directly in a browser (e.g. `http://localhost/dcss/install.php`).
+On a fresh clone the landing page has no tables to read yet, so the installer is the
+entry point. It runs once: it creates the database when missing, imports
 `database/dcss.sql` (empty schema) + `database/seed.sql` (one neutral workshop row),
 asks for the first admin email/name/password, signs you in, then closes itself for good
 (once an admin exists it refuses to run).
 
 Prefer the command line? See `database/README.md` for the two `mysql` imports and the
 one-liner that creates an admin without a preset password.
+Full server walkthroughs (packages, permissions, Apache vhost, nginx, HTTPS,
+troubleshooting) are in **`docs/INSTALL.md`**.
 
 ### 4. Configure the workshop in the admin console
 
@@ -312,6 +316,7 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 │   ├── img/                hero illustration
 │   └── icons/              vendored Keyline SVGs
 ├── tests/                  regression checks
+├── docs/INSTALL.md         Debian 12 + Windows installation guide
 ├── database/               dcss.sql (schema), seed.sql (neutral row), upgrades/, README
 ├── images/                 media, with .htaccess denying execution
 └── vendor/                 bundled PHP packages (committed, no install needed)
