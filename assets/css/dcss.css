@@ -582,3 +582,28 @@ table.dataTable thead th.sorting_desc::after { content:" ↓"; color:var(--ink);
   .page .page-head,
   .page .page-head.m-enter { opacity:1 !important; transform:none !important; }
 }
+
+/* Booking feedback: star glyphs and a large, accessible radio control. */
+.stars { color:#b8860b; letter-spacing:1px; white-space:nowrap; font-size:13px; }
+:root[data-theme="dark"] .stars { color:#e4b85a; }
+.stars-lg { font-size:24px; letter-spacing:2px; }
+.rating-fieldset { border:0; padding:0; margin:0; min-width:0; }
+.rating-fieldset legend { font-size:12px; font-weight:600; margin-bottom:7px; color:var(--ink-2); }
+.rating-options { display:flex; gap:8px; flex-wrap:wrap; }
+.rating-option { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:50px; padding:7px 4px 5px; border:1px solid var(--line); border-radius:var(--r-sm); cursor:pointer; }
+.rating-option input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.rating-option .rating-star { font-size:22px; line-height:1; color:var(--ink-4); }
+.rating-option .rating-num { font-size:11px; color:var(--ink-3); }
+.rating-option:has(input:checked) { border-color:var(--brand); background:var(--surface-3); }
+.rating-option:has(input:checked) .rating-star { color:#b8860b; }
+:root[data-theme="dark"] .rating-option:has(input:checked) .rating-star { color:#e4b85a; }
+.rating-option:has(input:focus-visible) { box-shadow:var(--ring); }
+.rating-option:hover { border-color:var(--ink-4); }
+
+/* Landing page: average rating on a service card and public review cards. */
+.svc-rating { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.review-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.review-card { display:flex; flex-direction:column; gap:12px; }
+.review-text { font-size:13.5px; line-height:1.65; color:var(--ink-2); }
+.review-meta { margin-top:auto; align-items:flex-end; gap:12px; }
+@media (max-width:900px) { .review-grid { grid-template-columns:1fr; } }

@@ -1,5 +1,6 @@
 <?php
     include('header.php');
+    require_once __DIR__ . '/../app/booking.php';
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !dcss_csrf_verify()) {
         http_response_code(403);
@@ -15,13 +16,21 @@
         exit;
     }
 
-    $vehicle_sql = "SELECT * FROM car WHERE carID = " . (int) $_SESSION['car_selected'];
+    $vehicle_sql = "SELECT * FROM Vehicle WHERE vehicleID = " . (int) $_SESSION['car_selected'];
     $vehicle = mysqli_fetch_array(mysqli_query($conn, $vehicle_sql));
-    $service_sql = "SELECT * FROM services WHERE servicesID = " . (int) $_SESSION['service_selected'];
-    $service = mysqli_fetch_array(mysqli_query($conn, $service_sql));
-    $customer_sql = "SELECT * FROM customer WHERE customerID = " . (int) $_SESSION['customerID'];
+    $selected = dcss_booking_load_services($conn, $_SESSION['service_selected'] ?? []);
+    if (!$selected['ok']) {
+        $_SESSION['message_error'] = $selected['message'];
+        echo "<script>window.location.href='booking_type.php';</script>";
+        exit;
+    }
+    $_SESSION['service_selected'] = $selected['ids'];
+    $services = $selected['services'];
+    $service_names = implode(', ', array_column($services, 'service_name'));
+    $price_ranges = implode(', ', array_map(static fn($service) => 'RM ' . $service['price_range'], $services));
+    $customer_sql = "SELECT * FROM user WHERE userID = " . (int) $_SESSION['customerID'] . " AND userType = 'Customer'";
     $customer = mysqli_fetch_array(mysqli_query($conn, $customer_sql));
-    $customer_name = trim(($customer['fname'] ?? '') . ' ' . ($customer['lname'] ?? ''));
+    $customer_name = trim(($customer['firstName'] ?? '') . ' ' . ($customer['lastName'] ?? ''));
 ?>
 
 <div class="steps">
@@ -59,7 +68,7 @@
                         </div>
                         <div class="field">
                             <label for="phone">Phone</label>
-                            <input id="phone" type="tel" name="phone" value="<?= htmlspecialchars($customer['phone']) ?>" required>
+                            <input id="phone" type="tel" name="phone" value="<?= htmlspecialchars($customer['phoneNo']) ?>" required>
                         </div>
                     </div>
                 </div>
@@ -69,10 +78,10 @@
                 <div class="card-head"><h2>Job details</h2></div>
                 <div class="card-body">
                     <dl class="dl">
-                        <dt>Service</dt><dd><?= htmlspecialchars($service['service_name']) ?></dd>
+                        <dt>Services</dt><dd><?= htmlspecialchars($service_names) ?></dd>
                         <dt>Vehicle</dt><dd><?= htmlspecialchars($vehicle['plate_number'] . ' · ' . $vehicle['brand'] . ' ' . $vehicle['model']) ?></dd>
                         <dt>Schedule</dt><dd><?= htmlspecialchars($_SESSION['date_selected']) ?> · <?= htmlspecialchars($_SESSION['time_selected']) ?></dd>
-                        <dt>Price range</dt><dd>RM <?= htmlspecialchars($service['price_range']) ?></dd>
+                        <dt>Price range</dt><dd><?= htmlspecialchars($price_ranges) ?></dd>
                         <dt>Payment</dt><dd>toyyibPay (FPX / card)</dd>
                     </dl>
                 </div>
@@ -82,10 +91,12 @@
         <aside class="card" style="align-self:start">
             <div class="card-head"><h2>Pay now</h2></div>
             <div class="card-body stack" style="gap:12px">
-                <div class="row-between"><span class="small muted">Service deposit</span><span class="strong"><?= dcss_money($service['deposit']) ?></span></div>
+                <?php foreach ($services as $service): ?>
+                    <div class="row-between"><span class="small muted"><?= htmlspecialchars($service['service_name']) ?> deposit</span><span class="strong"><?= dcss_money($service['deposit']) ?></span></div>
+                <?php endforeach; ?>
                 <div class="row-between"><span class="small muted">Balance at pickup</span><span>Estimated</span></div>
                 <hr class="divider">
-                <div class="row-between"><span class="strong">Total today</span><span style="font-size:22px;font-weight:680;letter-spacing:-.02em"><?= dcss_money($service['deposit']) ?></span></div>
+                <div class="row-between"><span class="strong">Total today</span><span style="font-size:22px;font-weight:680;letter-spacing:-.02em"><?= dcss_money($selected['amount']) ?></span></div>
                 <button class="btn btn-brand btn-lg btn-block" type="submit" name="book" style="margin-top:6px">Proceed to payment</button>
                 <a class="btn btn-ghost btn-block" href="booking_schedule.php"><i data-lucide="arrow-left"></i> Back to schedule</a>
                 <p class="tiny muted" style="text-align:center">You will be redirected to toyyibPay to complete the deposit.</p>

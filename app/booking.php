@@ -69,11 +69,76 @@ function dcss_booking_validate_slot(array $customize, string $date, string $time
 }
 
 /**
- * Reserve a slot for a customer and return the new booking id.
+ * Load the services chosen at checkout, de-duplicated and validated.
  *
- * The row is created as unpaid with no bill number. The caller either attaches
- * a bill (dcss_booking_attach_bill) or releases the row (dcss_booking_release)
- * when the gateway refuses.
+ * @param mixed $rawIDs a scalar service id or an array of ids (the form posts service[])
+ * @return array{ok:bool,message:string,services:array,ids:array,totalCents:int,amount:string}
+ */
+function dcss_booking_load_services(mysqli $conn, $rawIDs): array
+{
+    $ids = [];
+    foreach ((array) $rawIDs as $raw) {
+        if (is_array($raw)) {
+            continue;
+        }
+        $id = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) {
+            continue;
+        }
+        $ids[$id] = $id;
+    }
+    if (!$ids) {
+        return ['ok' => false, 'message' => 'Choose at least one service.', 'services' => [], 'ids' => [], 'totalCents' => 0, 'amount' => '0.00'];
+    }
+
+    $ids = array_values($ids);
+    $marks = implode(',', array_fill(0, count($ids), '?'));
+    $stmt = mysqli_prepare($conn, "SELECT servicesID, service_name, price_range, deposit FROM services WHERE servicesID IN ($marks)");
+    $types = str_repeat('i', count($ids));
+    mysqli_stmt_bind_param($stmt, $types, ...$ids);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    $found = [];
+    while ($row = mysqli_fetch_assoc($result)) {
+        $found[(int) $row['servicesID']] = $row;
+    }
+    mysqli_stmt_close($stmt);
+
+    if (count($found) !== count($ids)) {
+        return ['ok' => false, 'message' => 'One of the selected services is no longer available. Choose again.', 'services' => [], 'ids' => [], 'totalCents' => 0, 'amount' => '0.00'];
+    }
+
+    $services = [];
+    $totalCents = 0;
+    foreach ($ids as $id) {
+        $service = $found[$id];
+        $cents = (int) round((float) ($service['deposit'] ?? 0) * 100);
+        if ($cents <= 0) {
+            return ['ok' => false, 'message' => 'A selected service has no deposit set. Please contact the workshop.', 'services' => [], 'ids' => [], 'totalCents' => 0, 'amount' => '0.00'];
+        }
+        $totalCents += $cents;
+        $services[] = $service;
+    }
+
+    return [
+        'ok' => true,
+        'message' => '',
+        'services' => $services,
+        'ids' => $ids,
+        'totalCents' => $totalCents,
+        'amount' => number_format($totalCents / 100, 2, '.', ''),
+    ];
+}
+
+/**
+ * Reserve a slot and return the new booking id. One or more selected services
+ * are stored as booking_service rows; the payment deposit is the exact sum of
+ * those services' deposits.
+ *
+ * The booking row is created as Pending Payment and a payment row holds the amount, the
+ * payment status and (later) the gateway bill number. The caller either
+ * attaches a bill (dcss_booking_attach_bill) or releases the row
+ * (dcss_booking_release) when the gateway refuses.
  *
  * @return array{ok:bool,code:string,message:string,bookingID:?int}
  *         code is one of: ok, full, duplicate, invalid, error
@@ -81,13 +146,16 @@ function dcss_booking_validate_slot(array $customize, string $date, string $time
 function dcss_booking_reserve(
     mysqli $conn,
     array $customize,
-    int $carID,
-    int $serviceID,
-    int $customerID,
+    int $vehicleID,
+    array $serviceIDs,
     string $date,
-    string $time,
-    string $amount
+    string $time
 ): array {
+    $selected = dcss_booking_load_services($conn, $serviceIDs);
+    if (!$selected['ok']) {
+        return ['ok' => false, 'code' => 'invalid', 'message' => $selected['message'], 'bookingID' => null];
+    }
+    $depositAmount = $selected['amount'];
     $limit = dcss_booking_daily_limit($customize);
     $live  = "'" . implode("','", array_map([$conn, 'real_escape_string'], DCSS_LIVE_STATUSES)) . "'";
 
@@ -105,7 +173,7 @@ function dcss_booking_reserve(
             "SELECT bookingID FROM booking
               WHERE booking_date = ?
                 AND (status IN ($live)
-                     OR (status = 'Book Unsuccessful (Unpaid)'
+                     OR (status = 'Pending Payment'
                          AND created_at >= (NOW() - INTERVAL 30 MINUTE)))
               FOR UPDATE"
         );
@@ -121,12 +189,33 @@ function dcss_booking_reserve(
 
         $stmt = mysqli_prepare(
             $conn,
-            "INSERT INTO booking (carID, servicesID, pay_amount, booking_date, booking_time, status, customerID)
-             VALUES (?, ?, ?, ?, ?, 'Book Unsuccessful (Unpaid)', ?)"
+            "INSERT INTO booking (vehicleID, booking_date, booking_time, status)
+             VALUES (?, ?, ?, 'Pending Payment')"
         );
-        mysqli_stmt_bind_param($stmt, 'iisssi', $carID, $serviceID, $amount, $date, $time, $customerID);
+        mysqli_stmt_bind_param($stmt, 'iss', $vehicleID, $date, $time);
         mysqli_stmt_execute($stmt);
         $bookingID = (int) mysqli_insert_id($conn);
+        mysqli_stmt_close($stmt);
+
+        $stmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO booking_service (bookingID, servicesID)
+             VALUES (?, ?)"
+        );
+        foreach ($selected['services'] as $service) {
+            $serviceID = (int) $service['servicesID'];
+            mysqli_stmt_bind_param($stmt, 'ii', $bookingID, $serviceID);
+            mysqli_stmt_execute($stmt);
+        }
+        mysqli_stmt_close($stmt);
+
+        $stmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO payment (bookingID, depositAmount, paymentStatus)
+             VALUES (?, ?, 'Invalid')"
+        );
+        mysqli_stmt_bind_param($stmt, 'is', $bookingID, $depositAmount);
+        mysqli_stmt_execute($stmt);
         mysqli_stmt_close($stmt);
 
         mysqli_commit($conn);
@@ -146,7 +235,13 @@ function dcss_booking_attach_bill(mysqli $conn, int $bookingID, string $billcode
 {
     $stmt = mysqli_prepare(
         $conn,
-        "UPDATE booking SET bill_num = ? WHERE bookingID = ? AND status = 'Book Unsuccessful (Unpaid)' AND bill_num IS NULL"
+        "UPDATE payment p
+           JOIN booking b ON b.bookingID = p.bookingID
+            SET p.billNum = ?
+          WHERE p.bookingID = ?
+            AND p.paymentStatus = 'Invalid'
+            AND p.billNum IS NULL
+            AND b.status = 'Pending Payment'"
     );
     mysqli_stmt_bind_param($stmt, 'si', $billcode, $bookingID);
     mysqli_stmt_execute($stmt);
@@ -160,7 +255,13 @@ function dcss_booking_release(mysqli $conn, int $bookingID): void
 {
     $stmt = mysqli_prepare(
         $conn,
-        "DELETE FROM booking WHERE bookingID = ? AND status = 'Book Unsuccessful (Unpaid)' AND bill_num IS NULL"
+        "DELETE b FROM booking b
+          WHERE b.bookingID = ?
+            AND b.status = 'Pending Payment'
+            AND NOT EXISTS (
+                SELECT 1 FROM payment p
+                 WHERE p.bookingID = b.bookingID AND p.billNum IS NOT NULL
+            )"
     );
     mysqli_stmt_bind_param($stmt, 'i', $bookingID);
     mysqli_stmt_execute($stmt);
@@ -179,7 +280,7 @@ function dcss_booking_usage(mysqli $conn): array
         $conn,
         "SELECT booking_date, booking_time FROM booking
           WHERE status IN ($live)
-             OR (status = 'Book Unsuccessful (Unpaid)'
+             OR (status = 'Pending Payment'
                  AND created_at >= (NOW() - INTERVAL 30 MINUTE))"
     );
 

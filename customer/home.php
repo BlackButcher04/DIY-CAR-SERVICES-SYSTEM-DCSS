@@ -5,30 +5,36 @@
 
     $id = (int) $_SESSION['customerID'];
 
-    $vehicle_sql = "SELECT * FROM car WHERE customerID = $id";
+    $vehicle_sql = "SELECT * FROM Vehicle WHERE customerID = $id";
     $vehicle_execute = mysqli_query($conn, $vehicle_sql);
     $vehicle_count = mysqli_num_rows($vehicle_execute);
 
     $upcoming_sql = "
-        SELECT car.model, car.brand, car.mac_year, car.plate_number,
-               services.service_name, booking.pay_amount, booking.booking_time,
+        SELECT Vehicle.model, Vehicle.brand, Vehicle.mac_year, Vehicle.plate_number,
+               (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+                  FROM booking_service bs
+                  INNER JOIN services s ON s.servicesID = bs.servicesID
+                 WHERE bs.bookingID = booking.bookingID) AS service_name,
+               payment.depositAmount, payment.paymentStatus, booking.booking_time,
                booking.booking_date, booking.status
         FROM booking
-        INNER JOIN car ON booking.carID = car.carID
-        INNER JOIN services ON booking.servicesID = services.servicesID
-        WHERE booking.status IN ('Book Successful','Pending Service','In Progress Service')
-          AND booking.customerID = $id
+        INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+        INNER JOIN payment ON payment.bookingID = booking.bookingID
+        WHERE booking.status IN ('Pending Payment','Book Successful','Pending Service','In Progress Service')
+          AND Vehicle.customerID = $id
         ORDER BY booking.booking_date ASC, booking.booking_time ASC";
     $upcoming = mysqli_query($conn, $upcoming_sql);
     $upcoming_count = mysqli_num_rows($upcoming);
 
-    $done_sql = "SELECT COUNT(*) AS c FROM booking WHERE customerID = $id AND status IN ('Available for Pickup','Completed','Done')";
+    $done_sql = "SELECT COUNT(*) AS c FROM booking
+                 INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+                 WHERE Vehicle.customerID = $id AND booking.status IN ('Available for Pickup','Completed','Done')";
     $done_count = (int) mysqli_fetch_assoc(mysqli_query($conn, $done_sql))['c'];
 ?>
 
 <div class="page-head">
     <div>
-        <h1>Good to see you, <?= htmlspecialchars($users['fname']) ?>.</h1>
+        <h1>Good to see you, <?= htmlspecialchars($users['firstName']) ?>.</h1>
         <p>Here is what is happening with your cars and bookings.</p>
     </div>
     <div class="actions">
@@ -83,7 +89,7 @@
                             <tr>
                                 <td>
                                     <div class="cell-main"><?= htmlspecialchars($row['service_name']) ?></div>
-                                    <div class="small muted"><?= dcss_money($row['pay_amount']) ?> deposit</div>
+                                    <div class="small muted"><?= dcss_money($row['depositAmount']) ?> deposit · <span class="badge <?= dcss_payment_class($row['paymentStatus']) ?>"><?= htmlspecialchars($row['paymentStatus']) ?></span></div>
                                 </td>
                                 <td>
                                     <div class="cell-main"><?= htmlspecialchars($row['brand'] . ' ' . $row['model']) ?></div>
@@ -103,15 +109,25 @@
     </section>
 
     <div class="stack" style="gap:18px">
-        <?php if (!empty($customize['ads_banner1'])): ?>
+        <?php
+            $promoBanners = [
+                ['field' => 'ads_banner1', 'title' => 'Service reminder', 'copy' => 'Keep your car on schedule — book the next maintenance slot.'],
+                ['field' => 'ads_banner2', 'title' => 'Workshop update', 'copy' => 'See what is happening at the workshop this month.'],
+                ['field' => 'ads_banner3', 'title' => 'Workshop update', 'copy' => 'More news and offers from the workshop.'],
+            ];
+            foreach ($promoBanners as $promo):
+                if (empty($customize[$promo['field']])) {
+                    continue;
+                }
+        ?>
             <a class="card promo" href="booking_type.php" style="overflow:hidden;display:block">
-                <img src="<?= htmlspecialchars($customize['ads_banner1']) ?>" alt="Workshop promotion" width="1200" height="280" loading="lazy">
+                <img src="<?= htmlspecialchars($customize[$promo['field']]) ?>" alt="Workshop promotion" width="1200" height="280" loading="lazy">
                 <div class="card-body" style="padding:16px 18px">
-                    <div class="strong">Service reminder</div>
-                    <p class="small muted" style="margin-top:4px">Keep your car on schedule — book the next maintenance slot.</p>
+                    <div class="strong"><?= htmlspecialchars($promo['title']) ?></div>
+                    <p class="small muted" style="margin-top:4px"><?= htmlspecialchars($promo['copy']) ?></p>
                 </div>
             </a>
-        <?php endif; ?>
+        <?php endforeach; ?>
 
         <div class="card">
             <div class="card-head"><h2>Your vehicles</h2><a class="link small" href="vehicle_add.php">Add</a></div>
@@ -132,7 +148,7 @@
                                 <div class="title"><?= htmlspecialchars($vehicle['brand'] . ' ' . $vehicle['model']) ?></div>
                                 <div class="sub"><?= htmlspecialchars($vehicle['plate_number']) ?> · <?= htmlspecialchars($vehicle['mac_year']) ?></div>
                             </div>
-                            <input type="hidden" name="id" value="<?= htmlspecialchars($vehicle['carID']) ?>">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars($vehicle['vehicleID']) ?>">
                             <button class="btn btn-sm btn-soft" type="submit" name="book">Book</button>
                         </form>
                     <?php endwhile; ?>

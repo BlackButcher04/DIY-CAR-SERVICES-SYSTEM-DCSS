@@ -1,7 +1,7 @@
 <?php
     include('header.php');
     $customerID = (int) $_SESSION['customerID'];
-    $customer_sql = "SELECT * FROM customer WHERE customerID = $customerID";
+    $customer_sql = "SELECT * FROM user WHERE userID = $customerID AND userType = 'Customer'";
     $customer_execute = mysqli_query($conn, $customer_sql);
     $users = mysqli_fetch_array($customer_execute);
 ?>
@@ -19,17 +19,17 @@
         <form action="actions/account_update.php" method="post" class="card-body stack">
 <?= dcss_csrf_field() ?>
             <div class="row" style="gap:14px;margin-bottom:4px">
-                <span class="avatar-lg"><?= dcss_initials($users['fname'], $users['lname']) ?></span>
+                <span class="avatar-lg"><?= dcss_initials($users['firstName'], $users['lastName']) ?></span>
                 <div>
-                    <div class="strong" style="font-size:16px"><?= htmlspecialchars(trim($users['fname'] . ' ' . $users['lname'])) ?></div>
+                    <div class="strong" style="font-size:16px"><?= htmlspecialchars(trim($users['firstName'] . ' ' . $users['lastName'])) ?></div>
                     <div class="small muted">Customer since <?= date('Y') ?></div>
                 </div>
             </div>
             <div class="form-grid">
-                <div class="field"><label for="fname">First name</label><input id="fname" type="text" name="fname" value="<?= htmlspecialchars($users['fname']) ?>" required></div>
-                <div class="field"><label for="lname">Last name</label><input id="lname" type="text" name="lname" value="<?= htmlspecialchars($users['lname']) ?>" required></div>
+                <div class="field"><label for="fname">First name</label><input id="fname" type="text" name="fname" value="<?= htmlspecialchars($users['firstName']) ?>" required></div>
+                <div class="field"><label for="lname">Last name</label><input id="lname" type="text" name="lname" value="<?= htmlspecialchars($users['lastName']) ?>" required></div>
                 <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="<?= htmlspecialchars($users['email']) ?>" required></div>
-                <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" name="phone" value="<?= htmlspecialchars($users['phone']) ?>" required></div>
+                <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" name="phone" value="<?= htmlspecialchars($users['phoneNo']) ?>" required></div>
             </div>
             <div class="row" style="justify-content:flex-end"><button class="btn btn-primary" type="submit" name="update">Save profile</button></div>
         </form>

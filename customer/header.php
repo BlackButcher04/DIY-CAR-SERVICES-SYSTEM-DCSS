@@ -15,7 +15,7 @@
     $customize = mysqli_fetch_array($customize_execute);
 
     $customerID = $_SESSION['customerID'];
-    $customer_sql = "SELECT * FROM customer WHERE customerID = $customerID";
+    $customer_sql = "SELECT * FROM user WHERE userID = $customerID AND userType = 'Customer'";
     $customer_execute = mysqli_query($conn, $customer_sql);
     $users = mysqli_fetch_array($customer_execute);
 
@@ -32,6 +32,9 @@
         'actions/booking_payment.php' => ['Book a Service', 'Pay the deposit'],
         'current_booking_record.php' => ['Upcoming Service', 'Bookings in progress or scheduled'],
         'previous_booking_record.php' => ['Previous Bookings', 'Your service history'],
+        'payment_records.php' => ['Payment Records', 'Your booking deposits'],
+        'booking_feedback.php' => ['Service Feedback', 'Rate a completed service'],
+        'feedback.php' => ['Feedback', 'Tell the workshop how your service went'],
         'account_settings.php' => ['Account Settings', 'Profile and password'],
     ];
     $here = basename($_SERVER['PHP_SELF']);
@@ -78,6 +81,8 @@
             <a href="vehicle_list.php" class="nav-item<?= dcss_active('vehicle_list.php') ?>"><i data-lucide="car"></i> My vehicles</a>
             <a href="booking_type.php" class="nav-item<?= dcss_active('booking_type.php') ?><?= dcss_active('booking_schedule.php') ?><?= dcss_active('booking_summary.php') ?><?= dcss_active('actions/booking_payment.php') ?>"><i data-lucide="calendar-plus"></i> Book a service</a>
             <a href="previous_booking_record.php" class="nav-item<?= dcss_active('previous_booking_record.php') ?>"><i data-lucide="history"></i> Previous bookings</a>
+            <a href="payment_records.php" class="nav-item<?= dcss_active('payment_records.php') ?>"><i data-lucide="receipt-text"></i> Payment records</a>
+            <a href="feedback.php" class="nav-item<?= dcss_active('feedback.php') ?>"><i data-lucide="message-square-text"></i> Feedback</a>
 
             <div class="sidebar-label">Account</div>
             <a href="account_settings.php" class="nav-item<?= dcss_active('account_settings.php') ?>"><i data-lucide="settings"></i> Account settings</a>
@@ -85,9 +90,9 @@
         </nav>
         <div class="sidebar-foot">
             <a class="user-card" href="account_settings.php">
-                <span class="avatar"><?= dcss_initials($users['fname'] ?? '', $users['lname'] ?? '') ?></span>
+                <span class="avatar"><?= dcss_initials($users['firstName'] ?? '', $users['lastName'] ?? '') ?></span>
                 <span class="who">
-                    <b><?= htmlspecialchars(trim(($users['fname'] ?? '') . ' ' . ($users['lname'] ?? ''))) ?></b>
+                    <b><?= htmlspecialchars(trim(($users['firstName'] ?? '') . ' ' . ($users['lastName'] ?? ''))) ?></b>
                     <span><?= htmlspecialchars($users['email'] ?? '') ?></span>
                 </span>
             </a>

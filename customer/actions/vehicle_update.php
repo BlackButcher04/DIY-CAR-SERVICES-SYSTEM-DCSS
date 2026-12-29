@@ -31,7 +31,7 @@
         $target_file_image = dcss_save_upload($image) ?? '';
 
         # sql for update
-        $data_update="UPDATE car 
+        $data_update="UPDATE Vehicle
                         SET plate_number = '$plate_number',
                             brand        = '$brand',
                             model        = '$model',
@@ -39,7 +39,7 @@
                             mileage      = '$mileage',
                             colour       = '$colour',
                             image        = IF('$target_file_image' = '', image, '$target_file_image')
-                        WHERE carID = '$id' and customerID = '$user'";
+                        WHERE vehicleID = '$id' and customerID = '$user'";
 
             
         # verify the sql execution
@@ -47,6 +47,8 @@
         {
             # data update successful
             $_SESSION['message_ok'] = "Vehicle update Successfully.";
+            require_once __DIR__ . '/../../app/audit.php';
+            dcss_audit_session($conn, 'update', 'vehicle', (int)$id);
             echo "<script>
                     window.location.href = '../vehicle_list.php';
                 </script>";

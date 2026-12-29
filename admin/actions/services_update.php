@@ -43,6 +43,8 @@
         {
             # Service update successful
             $_SESSION['message_ok'] = "Service update Successfully.";
+            require_once __DIR__ . '/../../app/audit.php';
+            dcss_audit_session($conn, 'update', 'service', (int)$id);
             echo "<script>
                     window.location.href = '../services_list.php';
                 </script>";

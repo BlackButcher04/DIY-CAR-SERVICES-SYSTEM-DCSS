@@ -22,6 +22,8 @@ $action = (string) ($_POST['action'] ?? '');
 if ($action === 'clear') {
     mysqli_query($conn, "DELETE FROM mail_settings WHERE id = 1");
     $_SESSION['message_ok'] = "Saved settings cleared. Mail now falls back to the environment, then to the error log.";
+    require_once __DIR__ . '/../../app/audit.php';
+    dcss_audit_session($conn, 'delete', 'mail_settings', 1);
     echo "<script>$back</script>";
     exit;
 }
@@ -132,6 +134,8 @@ if (!mysqli_stmt_execute($stmt)) {
     $_SESSION['message_error'] = "Could not save the mail settings. Please try again.";
 } else {
     $_SESSION['message_ok'] = "Mail settings saved.";
+    require_once __DIR__ . '/../../app/audit.php';
+    dcss_audit_session($conn, 'update', 'mail_settings', 1);
 }
 mysqli_stmt_close($stmt);
 mysqli_close($conn);

@@ -38,7 +38,7 @@
 <div class="page-head">
     <div>
         <h1>Workshop overview</h1>
-        <p>Welcome back, <?= htmlspecialchars($admin['lname']) ?>. Here is what needs attention.</p>
+        <p>Welcome back, <?= htmlspecialchars($admin['lastName']) ?>. Here is what needs attention.</p>
     </div>
     <div class="actions">
         <span class="pill"><i data-lucide="clock-3"></i> <span id="currentDateTime"><?= htmlspecialchars($currentDateTime) ?></span></span>
@@ -59,7 +59,7 @@
     <div class="kpi">
         <div class="k"><span>Service catalogue</span><i data-lucide="wrench"></i></div>
         <div class="v"><?= (int) $result2[0] ?></div>
-        <div class="s"><a class="link" href="services_list.php">Manage services</a></div>
+        <div class="s"><?php if ($staffCan('services_crud')): ?><a class="link" href="services_list.php">Manage services</a><?php endif; ?></div>
     </div>
     <div class="kpi">
         <div class="k"><span>Registered customers</span><i data-lucide="users"></i></div>
@@ -75,7 +75,7 @@
                 <h2>Recent bookings</h2>
                 <p class="small muted">Move each job through the workshop workflow.</p>
             </div>
-            <a class="btn btn-sm btn-soft" href="past_booking_list.php"><i data-lucide="history"></i> Previous bookings</a>
+            <?php if ($staffCan('bookings')): ?><a class="btn btn-sm btn-soft" href="past_booking_list.php"><i data-lucide="history"></i> Previous bookings</a><?php endif; ?>
         </div>
         <div class="table-wrap">
             <table class="table">
@@ -95,18 +95,22 @@
                         $query_bookinglist = "
                         SELECT
                             booking.bookingID,
-                            car.model,
-                            car.brand,
-                            car.mac_year,
-                            car.plate_number,
-                            services.service_name,
-                            booking.pay_amount,
+                            Vehicle.model,
+                            Vehicle.brand,
+                            Vehicle.mac_year,
+                            Vehicle.plate_number,
+                            (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+                               FROM booking_service bs
+                               INNER JOIN services s ON s.servicesID = bs.servicesID
+                              WHERE bs.bookingID = booking.bookingID) AS service_name,
+                            payment.depositAmount AS pay_amount,
+                            payment.paymentStatus,
                             booking.booking_time,
                             booking.booking_date,
                             booking.status
                         FROM booking
-                        INNER JOIN car ON booking.carID = car.carID
-                        INNER JOIN services ON booking.servicesID = services.servicesID
+                        INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+                        INNER JOIN payment ON payment.bookingID = booking.bookingID
                         WHERE booking.status = 'Book Successful' OR booking.status = 'In Progress Service' OR booking.status = 'Pending Service'";
                         # Execute the query
                         $execute_bookinglist = mysqli_query($conn,$query_bookinglist);
@@ -127,14 +131,14 @@
                                 <div class="small muted"><?= htmlspecialchars($list['brand'] . ' ' . $list['model'] . ' ' . $list['mac_year']) ?></div>
                             </td>
                             <td><?= htmlspecialchars($list['service_name']) ?></td>
-                            <td class="num"><?= dcss_money($list['pay_amount']) ?></td>
+                            <td class="num"><?= dcss_money($list['pay_amount']) ?><div style="margin-top:4px"><span class="badge <?= dcss_payment_class($list['paymentStatus']) ?>"><?= htmlspecialchars($list['paymentStatus']) ?></span></div></td>
                             <td>
                                 <div><?= htmlspecialchars($list['booking_date']) ?></div>
                                 <div class="small muted"><?= htmlspecialchars($list['booking_time']) ?></div>
                             </td>
                             <td><span class="badge <?= dcss_status_class($list['status']) ?>"><?= htmlspecialchars($list['status']) ?></span></td>
                             <td>
-                                <?php if ($next): ?>
+                                <?php if ($next && $staffCan('bookings')): ?>
                                 <form method="POST" action="<?= $next[0] ?>">
                                     <?= dcss_csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= htmlspecialchars($list['bookingID']) ?>">
@@ -153,21 +157,26 @@
         <section class="card card-pad">
             <div class="section-title">Quick actions</div>
             <div class="list" style="margin:10px -22px -22px">
-                <a class="list-row" href="booking_list.php">
+<?php if ($staffCan('bookings')): ?><a class="list-row" href="booking_list.php">
                     <span class="lead"><i data-lucide="calendar-days"></i></span>
                     <span class="grow"><span class="title">Current bookings</span><span class="sub" style="display:block">Review active and upcoming jobs</span></span>
                     <i data-lucide="chevron-right"></i>
                 </a>
+<?php endif; ?>
+<?php if ($staffCan('services_crud')): ?>
                 <a class="list-row" href="services_add.php">
                     <span class="lead"><i data-lucide="plus"></i></span>
                     <span class="grow"><span class="title">Add a service</span><span class="sub" style="display:block">Create a service package</span></span>
                     <i data-lucide="chevron-right"></i>
                 </a>
+<?php endif; ?>
+<?php if ($staffCan('website_preferences')): ?>
                 <a class="list-row" href="website_preferences.php">
                     <span class="lead"><i data-lucide="palette"></i></span>
                     <span class="grow"><span class="title">Website preferences</span><span class="sub" style="display:block">Update branding and storefront content</span></span>
                     <i data-lucide="chevron-right"></i>
                 </a>
+<?php endif; ?>
             </div>
         </section>
 
@@ -183,26 +192,30 @@
                     </thead>
                     <tbody>
                         <?php
-                            # Query the services list
-                            $feedback_query ="SELECT * FROM feedback";
-                            # Execute the query
-                            $feedback_execute = mysqli_query($conn,$feedback_query);
-                            # Fill the data by sql query
-                            while($feedback = mysqli_fetch_array($feedback_execute))
-                            {
+                            $feedback_query = "SELECT f.*, u.firstName, u.lastName, u.email
+                                FROM feedback f
+                                LEFT JOIN user u ON u.userID = f.customerID
+                                ORDER BY f.feedbackID DESC";
+                            $feedback_execute = mysqli_query($conn, $feedback_query);
+                            while ($feedback = mysqli_fetch_array($feedback_execute)) {
+                                $feedback_name = trim(($feedback['firstName'] ?? '') . ' ' . ($feedback['lastName'] ?? ''));
+                                if ($feedback_name === '') {
+                                    $feedback_name = 'Guest';
+                                }
                         ?>
                             <tr>
                                 <td>
-                                    <div class="cell-main"><?= htmlspecialchars($feedback['name']) ?></div>
-                                    <div class="small muted"><?= htmlspecialchars($feedback['email']) ?></div>
+                                    <div class="cell-main"><?= htmlspecialchars($feedback_name) ?></div>
+                                    <div class="small muted"><?= htmlspecialchars($feedback['email'] ?? '') ?></div>
                                 </td>
                                 <td>
-                                    <div class="cell-main"><?= htmlspecialchars($feedback['subject']) ?></div>
+                                    <?php if ($feedback['rating'] !== null): ?>
+                                        <div class="stars" aria-label="<?= (int) $feedback['rating'] ?> out of 5 stars"><?= dcss_stars($feedback['rating']) ?></div>
+                                    <?php endif; ?>
                                     <div class="small muted"><?= htmlspecialchars($feedback['comment']) ?></div>
                                 </td>
                                 <td>
-                                    <div><?= htmlspecialchars($feedback['comment_date']) ?></div>
-                                    <div class="small muted"><?= htmlspecialchars($feedback['comment_time']) ?></div>
+                                    <div><?= htmlspecialchars($feedback['createdAt'] ?? '') ?></div>
                                 </td>
                             </tr>
                         <?php } ?>

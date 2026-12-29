@@ -32,14 +32,14 @@ function dcss_status_class(?string $status): string
         'Pending Service'         => 'badge-warn',
         'In Progress Service'     => 'badge-info',
         'Available for Pickup'    => 'badge-ok',
-        'Book Unsuccessful (Unpaid)' => 'badge-bad',
+        'Pending Payment'         => 'badge-bad',
     ];
     if (isset($map[$status])) {
         return $map[$status];
     }
     // Unknown status: fall back to keywords so a new value still gets a tone.
     $s = strtolower((string) $status);
-    if (str_contains($s, 'unsuccess') || str_contains($s, 'cancel') || str_contains($s, 'fail') || str_contains($s, 'unpaid')) {
+    if (str_contains($s, 'unsuccess') || str_contains($s, 'cancel') || str_contains($s, 'fail') || str_contains($s, 'unpaid') || str_contains($s, 'pending payment')) {
         return 'badge-bad';
     }
     if (str_contains($s, 'progress')) {
@@ -52,6 +52,32 @@ function dcss_status_class(?string $status): string
         return 'badge-warn';
     }
     return '';
+}
+
+function dcss_payment_class(?string $status): string
+{
+    return trim((string) $status) === 'Valid' ? 'badge-ok' : 'badge-bad';
+}
+
+/** Five glyphs showing a 1-5 rating; values outside the range are clamped. */
+function dcss_stars($rating): string
+{
+    $rating = max(1, min(5, (int) $rating));
+    return str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+}
+
+/** Show only one initial per name, e.g. "Jun Hwa Lim" -> "J*** H*** L***". */
+function dcss_mask_name(?string $name): string
+{
+    $parts = preg_split('/\s+/u', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    if (!$parts) {
+        return 'Verified customer';
+    }
+    $masked = [];
+    foreach ($parts as $part) {
+        $masked[] = mb_strtoupper(mb_substr($part, 0, 1)) . '***';
+    }
+    return implode(' ', $masked);
 }
 
 function dcss_initials(?string $first, ?string $last = ''): string

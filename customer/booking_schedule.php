@@ -7,20 +7,29 @@
         die("<script>alert('Your session expired. Please try again.');window.location.href='booking_type.php';</script>");
     }
 
-    if (empty($_POST)) {
-        if (empty($_SESSION['service_selected'])) {
-            echo "<script>alert('Choose a service first.');window.location.href='booking_type.php';</script>";
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $picked = dcss_booking_load_services($conn, $_POST['service'] ?? []);
+        if (!$picked['ok']) {
+            $_SESSION['message_error'] = $picked['message'];
+            echo "<script>window.location.href='booking_type.php';</script>";
             exit;
         }
-    } else {
-        $_SESSION['service_selected'] = (int) $_POST['service'];
+        $_SESSION['service_selected'] = $picked['ids'];
     }
 
-    $vehicle_sql = "SELECT * FROM car WHERE carID = " . (int) $_SESSION['car_selected'];
+    $selected = dcss_booking_load_services($conn, $_SESSION['service_selected'] ?? []);
+    if (!$selected['ok']) {
+        $_SESSION['message_error'] = $selected['message'];
+        echo "<script>window.location.href='booking_type.php';</script>";
+        exit;
+    }
+    $_SESSION['service_selected'] = $selected['ids'];
+    $services = $selected['services'];
+    $service_total = $selected['amount'];
+
+    $vehicle_sql = "SELECT * FROM Vehicle WHERE vehicleID = " . (int) $_SESSION['car_selected'];
     $vehicle = mysqli_fetch_array(mysqli_query($conn, $vehicle_sql));
-    $service_sql = "SELECT * FROM services WHERE servicesID = " . (int) $_SESSION['service_selected'];
-    $service = mysqli_fetch_array(mysqli_query($conn, $service_sql));
-    if (!$vehicle || !$service) {
+    if (!$vehicle) {
         echo "<script>window.location.href='booking_type.php';</script>";
         exit;
     }
@@ -93,16 +102,23 @@
             </div>
             <hr class="divider">
             <div class="row-between">
-                <span class="small muted">Service</span>
-                <span class="strong"><?= htmlspecialchars($service['service_name']) ?></span>
+                <span class="small muted">Services</span>
+                <span class="strong"><?= count($services) ?> selected</span>
             </div>
-            <div class="row-between">
-                <span class="small muted">Price range</span>
-                <span>RM <?= htmlspecialchars($service['price_range']) ?></span>
-            </div>
+            <?php foreach ($services as $service): ?>
+                <div class="row-between">
+                    <span class="small"><?= htmlspecialchars($service['service_name']) ?></span>
+                    <span class="small">RM <?= htmlspecialchars($service['price_range']) ?></span>
+                </div>
+                <div class="row-between">
+                    <span class="tiny muted">Deposit</span>
+                    <span><?= dcss_money($service['deposit']) ?></span>
+                </div>
+            <?php endforeach; ?>
+            <hr class="divider">
             <div class="row-between">
                 <span class="small muted">Deposit due now</span>
-                <span class="strong"><?= dcss_money($service['deposit']) ?></span>
+                <span class="strong"><?= dcss_money($service_total) ?></span>
             </div>
         </div>
     </aside>

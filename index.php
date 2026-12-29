@@ -7,8 +7,39 @@
     $sql_execute = mysqli_query($conn, $customize_sql);
     $customize = mysqli_fetch_array($sql_execute);
 
-    $services_sql = "SELECT * FROM services LIMIT 4";
+    $services_sql = "
+        SELECT s.servicesID, s.service_name, s.image, s.description, s.deposit,
+               (SELECT AVG(f.rating)
+                  FROM feedback f
+                  INNER JOIN booking_service bs ON bs.bookingID = f.bookingID
+                 WHERE bs.servicesID = s.servicesID AND f.rating IS NOT NULL) AS avg_rating,
+               (SELECT COUNT(*)
+                  FROM feedback f
+                  INNER JOIN booking_service bs ON bs.bookingID = f.bookingID
+                 WHERE bs.servicesID = s.servicesID AND f.rating IS NOT NULL) AS review_count
+          FROM services s
+         ORDER BY (review_count > 0) DESC, COALESCE(avg_rating, 0) DESC, review_count DESC, s.servicesID ASC
+         LIMIT 3";
     $execute_services = mysqli_query($conn, $services_sql);
+
+    $reviews_sql = "
+        SELECT f.feedbackID, f.rating, f.comment, f.createdAt,
+               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.firstName, u.lastName)), ''), 'Guest') AS reviewer_name,
+               (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+                  FROM booking_service bs
+                  INNER JOIN services s ON s.servicesID = bs.servicesID
+                 WHERE bs.bookingID = f.bookingID) AS service_name
+          FROM feedback f
+          LEFT JOIN user u ON u.userID = f.customerID
+         WHERE f.rating IS NOT NULL AND f.bookingID IS NOT NULL
+         ORDER BY f.rating DESC, f.createdAt DESC, f.feedbackID DESC
+         LIMIT 3";
+    $execute_reviews = mysqli_query($conn, $reviews_sql);
+    $reviews = [];
+    while ($review = mysqli_fetch_assoc($execute_reviews)) {
+        $reviews[] = $review;
+    }
+    $has_reviews = count($reviews) > 0;
 
     $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
     $logo = substr($customize['logo'], 3);
@@ -44,6 +75,7 @@
         <nav class="links">
             <a href="#services">Services</a>
             <a href="#how">How it works</a>
+            <a href="#reviews">Reviews</a>
             <a href="#contact">Contact</a>
             <a href="UserManual.pdf" target="_blank" rel="noopener">User manual</a>
         </nav>
@@ -78,8 +110,8 @@
 <section class="section" id="services">
     <div class="head">
         <span class="section-title">What we do</span>
-        <h2 style="margin-top:10px">Servicing that keeps you moving</h2>
-        <p>Fixed-price packages, inspected and signed off by the workshop team. Book any of these online in under two minutes.</p>
+        <h2 style="margin-top:10px"><?= $has_reviews ? 'Top-rated services' : 'Servicing that keeps you moving' ?></h2>
+        <p><?= $has_reviews ? 'The three services our customers rate highest, with their latest average rating.' : 'Fixed-price packages, inspected and signed off by the workshop team. Book any of these online in under two minutes.' ?></p>
     </div>
     <div class="svc-grid">
         <?php while ($service = mysqli_fetch_array($execute_services)): ?>
@@ -88,6 +120,12 @@
                 <div class="body">
                     <h3><?= htmlspecialchars($service['service_name']) ?></h3>
                     <p><?= htmlspecialchars($service['description']) ?></p>
+                    <?php if ((int) $service['review_count'] > 0): ?>
+                        <div class="svc-rating">
+                            <span class="stars" aria-label="Average rating <?= number_format((float) $service['avg_rating'], 1) ?> out of 5"><?= dcss_stars((int) round((float) $service['avg_rating'])) ?></span>
+                            <span class="small muted"><?= number_format((float) $service['avg_rating'], 1) ?> · <?= (int) $service['review_count'] ?> review<?= (int) $service['review_count'] === 1 ? '' : 's' ?></span>
+                        </div>
+                    <?php endif; ?>
                     <div class="meta">
                         <span class="muted">From</span>
                         <b><?= dcss_money($service['deposit']) ?> deposit</b>
@@ -138,30 +176,52 @@
             “Booked a brake inspection on my lunch break, dropped the car the next morning and had it back the same day.”
             <div class="who">
                 <span class="avatar">JH</span>
-                <div><b style="color:#fff">Jun Hwa</b><div class="tiny" style="color:#8f8fa0">Customer since 2023</div></div>
+                <div><b style="color:#fff">J*** H***</b><div class="tiny" style="color:#8f8fa0">Verified customer</div></div>
             </div>
         </div>
     </div>
 </div>
 
+<section class="section" id="reviews">
+    <div class="head">
+        <span class="section-title">Customer reviews</span>
+        <h2 style="margin-top:10px">What drivers say</h2>
+        <p>Reviews come from customers after a completed service. Names are masked for privacy.</p>
+    </div>
+    <?php if (!$has_reviews): ?>
+        <div class="card card-pad"><p class="small muted">No customer reviews yet. Be the first to rate a completed service.</p></div>
+    <?php else: ?>
+        <div class="review-grid">
+            <?php foreach ($reviews as $review): ?>
+                <article class="card card-pad review-card">
+                    <div class="stars" aria-label="<?= (int) $review['rating'] ?> out of 5 stars"><?= dcss_stars($review['rating']) ?></div>
+                    <p class="review-text"><?= nl2br(htmlspecialchars(mb_strimwidth((string) $review['comment'], 0, 260, '…', 'UTF-8'))) ?></p>
+                    <div class="row-between review-meta">
+                        <div>
+                            <b><?= htmlspecialchars($review['reviewer_name'] === 'Guest' ? 'Guest' : dcss_mask_name($review['reviewer_name'])) ?></b>
+                            <div class="small muted"><?= htmlspecialchars($review['service_name']) ?></div>
+                        </div>
+                        <span class="small muted"><?= $review['createdAt'] ? htmlspecialchars(date('M Y', strtotime($review['createdAt']))) : '' ?></span>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</section>
+
 <section class="section" id="contact">
     <div class="head">
         <span class="section-title">Contact</span>
         <h2 style="margin-top:10px">Find the workshop</h2>
-        <p>Send a message and the team will reply during opening hours, or call us directly.</p>
+        <p>Share a message with the workshop, or call us directly during opening hours.</p>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px" class="contact-grid">
         <form action="feedback.php" method="POST" class="card card-pad">
             <?= dcss_csrf_field() ?>
             <div class="stack">
-                <div class="form-grid">
-                    <div class="field"><label for="f-name">Name</label><input id="f-name" type="text" name="name" placeholder="Your name" required></div>
-                    <div class="field"><label for="f-email">Email</label><input id="f-email" type="email" name="email" placeholder="you@example.com" required></div>
-                    <div class="field span-2"><label for="f-subject">Subject</label><input id="f-subject" type="text" name="subject" placeholder="What is this about?" required></div>
-                    <div class="field span-2"><label for="f-comment">Message</label><textarea id="f-comment" name="comment" placeholder="Tell us about the car or the service you need…" required></textarea></div>
-                </div>
+                <div class="field"><label for="f-comment">Message</label><textarea id="f-comment" name="comment" placeholder="Tell us about the car or the service you need…" required></textarea></div>
                 <div class="row-between">
-                    <span class="small muted">We reply within one working day.</span>
+                    <span class="small muted">Signed-in customers can also send feedback from their account.</span>
                     <button class="btn btn-primary" type="submit" name="send">Send message</button>
                 </div>
             </div>

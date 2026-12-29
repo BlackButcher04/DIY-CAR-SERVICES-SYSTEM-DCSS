@@ -9,12 +9,12 @@ if(empty($_SESSION['adminID']))
     }
 include("../../app/connection.php");
 
-  dcss_require_post("../dashboard.php"); // POST + CSRF, or redirect back
+  dcss_require_post("../booking_list.php"); // POST + CSRF, or redirect back
 require_once __DIR__ . '/../../app/mailer.php'; // shared mail settings + PHPMailer
 
 if (empty($_POST['id'])) {
     $_SESSION['message_error'] = "No booking was chosen.";
-    echo "<script>window.location.href = '../dashboard.php';</script>";
+    echo "<script>window.location.href = '../booking_list.php';</script>";
     exit;
 }
 
@@ -26,30 +26,34 @@ $stmt = mysqli_prepare($conn, "UPDATE booking SET status = 'Available for Pickup
 mysqli_stmt_bind_param($stmt, "i", $bookingID);
 mysqli_stmt_execute($stmt);
 $moved = mysqli_stmt_affected_rows($stmt) === 1;
+require_once __DIR__ . '/../../app/audit.php';
+dcss_audit_session($conn, 'finish_service', 'booking', $bookingID, $moved ? 'Success' : 'Denied');
 mysqli_stmt_close($stmt);
 
 if (!$moved) {
     $_SESSION['message_error'] = "Booking #$bookingID is not in progress. Refresh the list and try again.";
-    echo "<script>window.location.href = '../dashboard.php';</script>";
+    echo "<script>window.location.href = '../booking_list.php';</script>";
     exit;
 }
 
 $_SESSION['message_ok'] = "Booking #$bookingID is ready for pickup.";
 
-// Fetch the details the email needs — bound, not interpolated.
+// Fetch the details the email needs â€” bound, not interpolated.
 $query_bookinglist = "
 SELECT
     booking.bookingID,
-    car.model,
-    car.brand,
-    services.service_name,
+    Vehicle.model,
+    Vehicle.brand,
+    (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+       FROM booking_service bs
+       INNER JOIN services s ON s.servicesID = bs.servicesID
+      WHERE bs.bookingID = booking.bookingID) AS service_name,
     booking.booking_date,
-    customer.lname,
-    customer.email
+    user.firstName,
+    user.email
 FROM booking
-INNER JOIN car ON booking.carID = car.carID
-INNER JOIN services ON booking.servicesID = services.servicesID
-INNER JOIN customer ON booking.customerID = customer.customerID
+INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+INNER JOIN user ON user.userID = Vehicle.customerID AND user.userType = 'Customer'
 WHERE booking.bookingID = ?";
 
 $stmt_list = mysqli_prepare($conn, $query_bookinglist);
@@ -63,7 +67,7 @@ if ($list && !empty($list['email'])) {
         $conn,
         (string) $list['email'],
         'Service Complete: ' . $list['service_name'],
-        "Hello {$list['lname']},\n\nYour service '{$list['service_name']}' on {$list['booking_date']} is complete and available for pickup. Thank you for choosing us!"
+        "Hello {$list['firstName']},\n\nYour service '{$list['service_name']}' on {$list['booking_date']} is complete and available for pickup. Thank you for choosing us!"
     );
 
     $_SESSION['message_ok'] .= $sent['ok']

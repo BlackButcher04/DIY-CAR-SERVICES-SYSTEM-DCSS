@@ -25,4 +25,25 @@
     if (!mysqli_set_charset($conn, 'utf8mb4')) {
         error_log('dcss: could not switch the connection to utf8mb4');
     }
+    // Every direct console endpoint includes this connection, including actions
+    // and the PDF report. Recheck the database on every request for revocation.
+    $dcssScript = str_replace('\\', '/', (string)($_SERVER['SCRIPT_FILENAME'] ?? ''));
+    $dcssAdminRoot = str_replace('\\', '/', dirname(__DIR__) . '/admin/');
+    if (str_starts_with($dcssScript, $dcssAdminRoot) && !str_contains($dcssScript, '/tcpdf/')) {
+        require_once __DIR__ . '/security.php';
+        require_once __DIR__ . '/access.php';
+        dcss_session_start();
+        $dcssRelative = substr($dcssScript, strlen($dcssAdminRoot));
+        $dcssOwnerOnly = in_array($dcssRelative, ['user_access_control.php', 'audit_customer.php', 'audit_staff.php', 'audit_view.php', 'actions/user_access_action.php'], true);
+        $dcssStaff = dcss_require_staff($conn, $dcssOwnerOnly);
+        if ($dcssStaff['userType'] === 'Subadmin') {
+            $dcssPermission = dcss_staff_route_permission($dcssRelative);
+            if ($dcssPermission === null || !dcss_staff_can($conn, $dcssStaff, $dcssPermission)) {
+                require_once __DIR__ . '/audit.php';
+                dcss_audit($conn, 'Subadmin', (int)$dcssStaff['userID'], 'access', 'console', null, 'Denied');
+                http_response_code(403);
+                exit('Access denied for this console page or action. Your session is still active.');
+            }
+        }
+    }
 ?>

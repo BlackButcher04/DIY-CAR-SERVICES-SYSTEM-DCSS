@@ -73,7 +73,7 @@ if ($existingRow && trim((string) ($existingRow['host'] ?? '')) !== '') {
 $snapshot = $existingRow ?: null;
 
 $cleanup = static function () use ($conn, $adminEmail, $jar, $snapshot): void {
-    mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
+    mysqli_query($conn, "DELETE FROM user WHERE email = '$adminEmail' AND userType = 'Admin'");
     if ($snapshot !== null) {
         // Put the row back exactly as it was found.
         $stmt = mysqli_prepare(
@@ -105,12 +105,13 @@ register_shutdown_function($cleanup);
 
 // Clean the starting state: no leftover test admin, no row for the test to trip over.
 // (The snapshot above is what gets restored at the end.)
-mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
+mysqli_query($conn, "DELETE FROM user WHERE email = '$adminEmail' AND userType = 'Admin'");
 mysqli_query($conn, 'DELETE FROM mail_settings WHERE id = 1');
 
 $hash = password_hash('MailerAdmin123!', PASSWORD_DEFAULT);
-mysqli_query($conn, "INSERT INTO admin (email, pass, fname, lname, status, phone) VALUES ('$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', 'Mailer', 'Admin', 'Admin', '000')");
+mysqli_query($conn, "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES ('Mailer', 'Admin', '$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', '000', 'Admin')");
 $adminID = (int) mysqli_insert_id($conn);
+mysqli_query($conn, "INSERT INTO admin (userID) VALUES ($adminID)");
 
 // ------------------------------------------------------------ admin sign in
 
@@ -120,12 +121,12 @@ echo "Admin sign in\n";
 $loginToken = csrf_from($loginPage);
 
 http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'MailerAdmin123!', 'csrf_token' => $loginToken]);
-$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM admin WHERE adminID = $adminID"));
+$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otpCode AS otp FROM user WHERE userID = $adminID"));
 check('a one-time code was stored as a hash', str_starts_with((string) ($otpRow['otp'] ?? ''), '$2y$'));
 
 $otp = '424242';
 $otpHash = password_hash($otp, PASSWORD_DEFAULT);
-$seed = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'signin', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+$seed = mysqli_prepare($conn, "UPDATE user SET otpCode = ?, otpPurpose = 'signin', otpExpiresAt = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otpAttempts = 0 WHERE userID = ?");
 mysqli_stmt_bind_param($seed, 'si', $otpHash, $adminID);
 mysqli_stmt_execute($seed);
 mysqli_stmt_close($seed);

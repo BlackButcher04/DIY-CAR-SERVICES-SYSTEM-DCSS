@@ -64,14 +64,11 @@ $adminEmail = 'admin-hardening@example.invalid';
 $custEmail  = 'cust-hardening@example.invalid';
 
 $cleanup = static function () use ($conn, $adminEmail, $custEmail, $jar): void {
-    $c = mysqli_fetch_assoc(mysqli_query($conn, "SELECT customerID FROM customer WHERE email = '$custEmail'"));
+    $c = mysqli_fetch_assoc(mysqli_query($conn, "SELECT userID FROM user WHERE email = '$custEmail' AND userType = 'Customer'"));
     if ($c) {
-        $cid = (int) $c['customerID'];
-        mysqli_query($conn, "DELETE FROM booking WHERE customerID = $cid");
-        mysqli_query($conn, "DELETE FROM car WHERE customerID = $cid");
-        mysqli_query($conn, "DELETE FROM customer WHERE customerID = $cid");
+        mysqli_query($conn, "DELETE FROM user WHERE userID = " . (int) $c['userID']);
     }
-    mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
+    mysqli_query($conn, "DELETE FROM user WHERE email = '$adminEmail' AND userType = 'Admin'");
     if (is_file($jar)) {
         @unlink($jar);
     }
@@ -80,27 +77,32 @@ register_shutdown_function($cleanup);
 $cleanup();
 
 $hash = password_hash('TestAdmin123!', PASSWORD_DEFAULT);
-mysqli_query($conn, "INSERT INTO admin (email, pass, fname, lname, status, phone) VALUES ('$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', 'Hardening', 'Admin', 'Admin', '000')");
+mysqli_query($conn, "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES ('Hardening', 'Admin', '$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', '000', 'Admin')");
 $adminID = (int) mysqli_insert_id($conn);
-
-mysqli_query($conn, "INSERT INTO customer (fname, lname, pass, phone, email) VALUES ('Hardening', 'Customer', 'x', '000', '$custEmail')");
+mysqli_query($conn, "INSERT INTO admin (userID) VALUES ($adminID)");
+mysqli_query($conn, "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES ('Hardening', 'Customer', '$custEmail', 'x', '000', 'Customer')");
 $customerID = (int) mysqli_insert_id($conn);
-mysqli_query($conn, "INSERT INTO car (plate_number, brand, model, mac_year, colour, mileage, image, customerID) VALUES ('ADM 1', 'Test', 'Car', '2020', 'Blue', '0', '', $customerID)");
-$carID = (int) mysqli_insert_id($conn);
-$serviceRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT servicesID FROM services ORDER BY servicesID LIMIT 1'));
+mysqli_query($conn, "INSERT INTO customer (userID) VALUES ($customerID)");
+mysqli_query($conn, "INSERT INTO Vehicle (plate_number, brand, model, mac_year, colour, mileage, image, customerID) VALUES ('ADM 1', 'Test', 'Car', '2020', 'Blue', '0', '', $customerID)");
+$vehicleID = (int) mysqli_insert_id($conn);
+$serviceRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT servicesID, deposit FROM services ORDER BY servicesID LIMIT 1'));
 $serviceID = (int) $serviceRow['servicesID'];
+$serviceDeposit = number_format((float) $serviceRow['deposit'], 2, '.', '');
 
 $slotA = date('Y-m-d', strtotime('+14 days'));
 $slotB = date('Y-m-d', strtotime('+15 days'));
 $slotC = date('Y-m-d', strtotime('+16 days'));
 
-$makeBooking = static function (string $status, string $date) use ($conn, $carID, $serviceID, $customerID): int {
+$makeBooking = static function (string $status, string $date) use ($conn, $vehicleID, $serviceID, $serviceDeposit, $customerID): int {
     mysqli_query(
         $conn,
-        "INSERT INTO booking (carID, servicesID, bill_num, pay_amount, booking_date, booking_time, status, customerID)
-         VALUES ($carID, $serviceID, NULL, '300.00', '$date', '9.00 a.m. - 10.00 a.m.', '$status', $customerID)"
+        "INSERT INTO booking (vehicleID, booking_date, booking_time, status)
+         VALUES ($vehicleID, '$date', '9.00 a.m. - 10.00 a.m.', '$status')"
     );
-    return (int) mysqli_insert_id($conn);
+    $bookingID = (int) mysqli_insert_id($conn);
+    mysqli_query($conn, "INSERT INTO booking_service (bookingID, servicesID) VALUES ($bookingID, $serviceID)");
+    mysqli_query($conn, "INSERT INTO payment (bookingID, depositAmount, paymentStatus) VALUES ($bookingID, $serviceDeposit, 'Valid')");
+    return $bookingID;
 };
 
 $paidID  = $makeBooking('Book Successful', $slotA);
@@ -117,14 +119,14 @@ $loginToken = csrf_from($loginPage);
 [$status, $body] = http('POST', "$base/auth/admin/login_process.php", ['email' => $adminEmail, 'pass' => 'TestAdmin123!', 'csrf_token' => $loginToken]);
 check('step one accepts the password', str_contains($body, 'receive_otp.php') || str_contains($body, 'window.location'), "http=$status");
 
-$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp, otp_purpose FROM admin WHERE adminID = $adminID"));
+$otpRow = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otpCode AS otp, otpPurpose AS otp_purpose FROM user WHERE userID = $adminID"));
 check('the one-time code is stored hashed, not in clear text', str_starts_with((string) ($otpRow['otp'] ?? ''), '$2y$') && ($otpRow['otp_purpose'] ?? '') === 'signin');
 
 // The code travels by email, not the database: seed a known hash for a fixed
 // code instead of reading the secret out of the row.
 $otp = '424242';
 $otpHash = password_hash($otp, PASSWORD_DEFAULT);
-$seed = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'signin', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+$seed = mysqli_prepare($conn, "UPDATE user SET otpCode = ?, otpPurpose = 'signin', otpExpiresAt = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otpAttempts = 0 WHERE userID = ?");
 mysqli_stmt_bind_param($seed, 'si', $otpHash, $adminID);
 mysqli_stmt_execute($seed);
 mysqli_stmt_close($seed);
@@ -136,6 +138,14 @@ check('step two accepts the code', str_contains($body, 'dashboard.php'), "http=$
 check('the dashboard renders for the admin', $status === 200 && str_contains($body, 'Dashboard'), "http=$status");
 $csrf = csrf_from($body);
 check('the dashboard ships a CSRF token', $csrf !== '');
+
+// --------------------------------------------------------- payment records
+
+echo "Payment records\n";
+
+[$status, $body] = http('GET', "$base/admin/payment_records.php");
+check('the payment-records page renders for the admin', $status === 200 && str_contains($body, 'Payment records'), "http=$status");
+check('the page separates valid and invalid payments', str_contains($body, 'Valid payments') && str_contains($body, 'Invalid payments'));
 
 // ------------------------------------------------------- service edit page
 

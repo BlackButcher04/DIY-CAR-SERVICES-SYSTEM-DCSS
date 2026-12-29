@@ -343,7 +343,7 @@ If `.env` opens as text, Apache is not honouring `.htaccess` (step 3).
 | Backups | Dump the database (`mysqldump -u dcss -p dcss > backup.sql`) **and** copy `images/` and `.env` securely |
 | Schema changes | Fresh install: `database/dcss.sql` already has everything. Older databases: run files in `database/upgrades/` in date order |
 | Moving servers | Copy files, `.env`, `images/`, and import the database dump; keep `DCSS_MAIL_KEY` the same or re-save the SMTP password |
-| Reset a forgotten admin password | `php -r "echo password_hash('NewPassword1', PASSWORD_DEFAULT);"` then update `admin.pass` in SQL |
+| Reset a forgotten admin password | `php -r "echo password_hash('NewPassword1', PASSWORD_DEFAULT);"` then update `user.password` for that admin (`userType = 'Admin'`) in SQL |
 
 ## Troubleshooting
 
@@ -369,3 +369,5 @@ If `.env` opens as text, Apache is not honouring `.htaccess` (step 3).
 - [ ] Admin → Email settings saved; "Send test email" received; `DCSS_MAIL_KEY` set if you want encrypted storage
 - [ ] the one-time installer already shows "already installed" (an admin exists)
 - [ ] `display_errors=Off`, `log_errors=On`; check the error log periodically
+
+Staff permissions are configured by the original Admin in User Access Control after the staff access and staff permissions upgrades. New subadmins have no console grants until explicitly approved and assigned.

@@ -6,7 +6,7 @@ if (empty($_GET['id']) || empty($_SESSION['customerID'])) {
 }
 $id = (int) $_GET['id'];
 $user = (int) $_SESSION['customerID']; // identity comes from the session, never the URL
-$stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+$stmt = mysqli_prepare($conn, "SELECT * FROM Vehicle WHERE vehicleID = ? AND customerID = ?");
 mysqli_stmt_bind_param($stmt, "ii", $id, $user);
 mysqli_stmt_execute($stmt);
 $vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
@@ -32,7 +32,7 @@ $mileages = ['0 - 20,000','20,001 - 40,000','40,001 - 60,000','60,001 - 80,000',
 
 <form action="actions/vehicle_update.php" method="POST" enctype="multipart/form-data" class="card card-pad" style="max-width:820px">
 <?= dcss_csrf_field() ?>
-    <input type="hidden" name="id" value="<?= (int) $vehicle['carID'] ?>">
+    <input type="hidden" name="id" value="<?= (int) $vehicle['vehicleID'] ?>">
     <div class="form-grid">
         <div class="field">
             <label for="plate_number">Plate number</label>

@@ -139,7 +139,14 @@ function dcss_toyyib_settle(mysqli $conn, array $customize, string $billcode): a
         return ['ok' => false, 'changed' => 0, 'message' => 'That payment reference is not valid.', 'bookingID' => null];
     }
 
-    $stmt = mysqli_prepare($conn, 'SELECT bookingID, status, pay_amount FROM booking WHERE bill_num = ? LIMIT 1');
+    $stmt = mysqli_prepare(
+        $conn,
+        "SELECT b.bookingID, b.status, p.paymentStatus, p.depositAmount
+           FROM booking b
+           JOIN payment p ON p.bookingID = b.bookingID
+          WHERE p.billNum = ?
+          LIMIT 1"
+    );
     mysqli_stmt_bind_param($stmt, 's', $billcode);
     mysqli_stmt_execute($stmt);
     $booking = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -151,7 +158,7 @@ function dcss_toyyib_settle(mysqli $conn, array $customize, string $billcode): a
     }
     $bookingID = (int) $booking['bookingID'];
 
-    if ($booking['status'] === 'Book Successful') {
+    if ($booking['paymentStatus'] === 'Valid') {
         return ['ok' => true, 'changed' => 0, 'message' => 'Payment already confirmed. Thank you!', 'bookingID' => $bookingID];
     }
 
@@ -182,7 +189,7 @@ function dcss_toyyib_settle(mysqli $conn, array $customize, string $billcode): a
         ];
     }
 
-    $expected = (float) $booking['pay_amount'];
+    $expected = (float) $booking['depositAmount'];
     $received = isset($paid['billpaymentAmount']) ? (float) $paid['billpaymentAmount'] : null;
     if ($received === null || abs($received - $expected) > 0.01) {
         error_log(sprintf(
@@ -194,11 +201,41 @@ function dcss_toyyib_settle(mysqli $conn, array $customize, string $billcode): a
         return ['ok' => false, 'changed' => 0, 'message' => 'The amount paid did not match the deposit. Please contact the workshop.', 'bookingID' => $bookingID];
     }
 
-    $stmt = mysqli_prepare($conn, "UPDATE booking SET status = 'Book Successful' WHERE bookingID = ? AND status <> 'Book Successful'");
-    mysqli_stmt_bind_param($stmt, 'i', $bookingID);
-    mysqli_stmt_execute($stmt);
-    $changed = mysqli_stmt_affected_rows($stmt);
-    mysqli_stmt_close($stmt);
+    try {
+        mysqli_begin_transaction($conn);
+
+        $method = isset($paid['billpaymentMethod']) ? (string) $paid['billpaymentMethod'] : '';
+        $stmt = mysqli_prepare(
+            $conn,
+            "UPDATE payment
+                SET paymentStatus = 'Valid',
+                    paymentDate = COALESCE(paymentDate, NOW()),
+                    paymentMethod = COALESCE(NULLIF(?, ''), paymentMethod)
+              WHERE bookingID = ? AND paymentStatus = 'Invalid'"
+        );
+        mysqli_stmt_bind_param($stmt, 'si', $method, $bookingID);
+        mysqli_stmt_execute($stmt);
+        $changed = mysqli_stmt_affected_rows($stmt);
+        mysqli_stmt_close($stmt);
+
+        if ($changed > 0) {
+            $stmt = mysqli_prepare(
+                $conn,
+                "UPDATE booking
+                    SET status = 'Book Successful'
+                  WHERE bookingID = ? AND status = 'Pending Payment'"
+            );
+            mysqli_stmt_bind_param($stmt, 'i', $bookingID);
+            mysqli_stmt_execute($stmt);
+            mysqli_stmt_close($stmt);
+        }
+
+        mysqli_commit($conn);
+    } catch (mysqli_sql_exception $e) {
+        mysqli_rollback($conn);
+        error_log('dcss_toyyib_settle: could not record payment for booking ' . $bookingID . ': ' . $e->getMessage());
+        return ['ok' => false, 'changed' => 0, 'message' => 'We could not record the payment. Please try again.', 'bookingID' => $bookingID];
+    }
 
     if ($changed > 0) {
         error_log(sprintf('dcss_toyyib_settle: booking %d paid via bill %s', $bookingID, $billcode));
