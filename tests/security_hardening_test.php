@@ -58,7 +58,7 @@ function csrf_from(string $html): string
 
 function admin_otp_row(mysqli $conn, string $email): array
 {
-    $stmt = mysqli_prepare($conn, 'SELECT otp, otp_purpose, otp_attempts FROM admin WHERE email = ? LIMIT 1');
+    $stmt = mysqli_prepare($conn, 'SELECT otpCode AS otp, otpPurpose AS otp_purpose, otpAttempts AS otp_attempts FROM user WHERE email = ? AND userType = \'Admin\' LIMIT 1');
     mysqli_stmt_bind_param($stmt, 's', $email);
     mysqli_stmt_execute($stmt);
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt)) ?: [];
@@ -70,18 +70,18 @@ function admin_otp_row(mysqli $conn, string $email): array
 
 $adminEmail = 'hardening-sec@example.invalid';
 $custEmail  = 'hardening-cust@example.invalid';
-$realAdmin  = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT email FROM admin ORDER BY adminID LIMIT 1'));
+$realAdmin  = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT u.email FROM user u INNER JOIN admin a ON a.userID = u.userID ORDER BY u.userID LIMIT 1'));
 $realAdminEmail = (string) ($realAdmin['email'] ?? '');
 
 $cleanup = static function () use ($conn, $adminEmail, $custEmail, $jar, $realAdminEmail): void {
-    mysqli_query($conn, "DELETE FROM admin WHERE email = '$adminEmail'");
-    $c = mysqli_fetch_assoc(mysqli_query($conn, "SELECT customerID FROM customer WHERE email = '$custEmail'"));
+    mysqli_query($conn, "DELETE FROM user WHERE email = '$adminEmail' AND userType = 'Admin'");
+    $c = mysqli_fetch_assoc(mysqli_query($conn, "SELECT userID FROM user WHERE email = '$custEmail' AND userType = 'Customer'"));
     if ($c) {
-        mysqli_query($conn, 'DELETE FROM customer WHERE customerID = ' . (int) $c['customerID']);
+        mysqli_query($conn, 'DELETE FROM user WHERE userID = ' . (int) $c['userID']);
     }
     if ($realAdminEmail !== '') {
         $e = mysqli_real_escape_string($conn, $realAdminEmail);
-        mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_purpose = NULL WHERE email = '$e'");
+        mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0, otpPurpose = NULL WHERE email = '$e' AND userType = 'Admin'");
     }
     if (is_file($jar)) {
         @unlink($jar);
@@ -91,12 +91,14 @@ register_shutdown_function($cleanup);
 $cleanup();
 
 $hash = password_hash('SecAdmin123!', PASSWORD_DEFAULT);
-mysqli_query($conn, "INSERT INTO admin (email, pass, fname, lname, status, phone) VALUES ('$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', 'Sec', 'Admin', 'Admin', '000')");
+mysqli_query($conn, "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES ('Sec', 'Admin', '$adminEmail', '" . mysqli_real_escape_string($conn, $hash) . "', '000', 'Admin')");
 $adminID = (int) mysqli_insert_id($conn);
+mysqli_query($conn, "INSERT INTO admin (userID) VALUES ($adminID)");
 
 $custHash = password_hash('SecCust123!', PASSWORD_DEFAULT);
-mysqli_query($conn, "INSERT INTO customer (fname, lname, pass, phone, email) VALUES ('Sec', 'Customer', '" . mysqli_real_escape_string($conn, $custHash) . "', '000', '$custEmail')");
+mysqli_query($conn, "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES ('Sec', 'Customer', '$custEmail', '" . mysqli_real_escape_string($conn, $custHash) . "', '000', 'Customer')");
 $custID = (int) mysqli_insert_id($conn);
+mysqli_query($conn, "INSERT INTO customer (userID) VALUES ($custID)");
 
 // ------------------------------------------------------------------- CSRF
 
@@ -112,7 +114,7 @@ check('signup without a CSRF token is refused', $status === 403, "http=$status")
 check('admin sign-in step 1 without a CSRF token is refused', $status === 403, "http=$status");
 
 $feedbackBefore = (int) mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) n FROM feedback'))['n'];
-[$status] = http('POST', "$base/feedback.php", ['send' => 1, 'name' => 'CSRF Test', 'email' => 'csrf@example.invalid', 'subject' => 'x', 'comment' => 'x']);
+[$status] = http('POST', "$base/feedback.php", ['send' => 1, 'comment' => 'x']);
 $feedbackAfter = (int) mysqli_fetch_assoc(mysqli_query($conn, 'SELECT COUNT(*) n FROM feedback'))['n'];
 check('contact form without a CSRF token is refused and writes nothing', $status === 403 && $feedbackBefore === $feedbackAfter, "http=$status");
 
@@ -154,7 +156,7 @@ $adminToken = csrf_from($page);
 check('step one accepted the password', str_contains($body, 'receive_otp.php'), substr(strip_tags($body), 0, 80));
 
 $known = '424242';
-$stmt = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'reset', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+$stmt = mysqli_prepare($conn, "UPDATE user SET otpCode = ?, otpPurpose = 'reset', otpExpiresAt = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otpAttempts = 0 WHERE userID = ?");
 $kh = password_hash($known, PASSWORD_DEFAULT);
 mysqli_stmt_bind_param($stmt, 'si', $kh, $adminID);
 mysqli_stmt_execute($stmt);
@@ -163,7 +165,7 @@ mysqli_stmt_close($stmt);
 [, $body] = http('POST', "$base/auth/admin/login_verify.php", ['otp' => $known, 'csrf_token' => $adminToken]);
 check('a reset-purpose code is refused at sign-in', !str_contains($body, 'dashboard.php'), substr(strip_tags($body), 0, 80));
 
-$stmt = mysqli_prepare($conn, "UPDATE admin SET otp = ?, otp_purpose = 'signin', otp_expires_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otp_attempts = 0 WHERE adminID = ?");
+$stmt = mysqli_prepare($conn, "UPDATE user SET otpCode = ?, otpPurpose = 'signin', otpExpiresAt = DATE_ADD(NOW(), INTERVAL 5 MINUTE), otpAttempts = 0 WHERE userID = ?");
 mysqli_stmt_bind_param($stmt, 'si', $kh, $adminID);
 mysqli_stmt_execute($stmt);
 mysqli_stmt_close($stmt);

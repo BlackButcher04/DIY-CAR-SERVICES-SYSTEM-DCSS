@@ -21,21 +21,34 @@
  * window without ever blocking delivery, because whoever asks while a code is
  * live can already use that code.
  */
-function dcss_otp_live(mysqli $conn, string $table, string $email, string $purpose = ''): bool
+function dcss_otp_role(string $role): ?string
 {
-    if (!in_array($table, ['admin', 'customer'], true)) {
+    $normalized = strtolower(trim($role));
+    if ($normalized === 'admin') return 'Admin';
+    if ($normalized === 'subadmin') return 'Subadmin';
+    if ($normalized === 'customer') {
+        return 'Customer';
+    }
+    return null;
+}
+
+function dcss_otp_live(mysqli $conn, string $role, string $email, string $purpose = ''): bool
+{
+    $roleValue = dcss_otp_role($role);
+    if ($roleValue === null) {
         return false;
     }
     $purposeValue = $purpose === '' ? null : $purpose;
     $stmt = mysqli_prepare(
         $conn,
-        "SELECT (otp IS NOT NULL AND otp_expires_at IS NOT NULL AND otp_expires_at > NOW()) AS live
-           FROM {$table}
+        "SELECT (otpCode IS NOT NULL AND otpExpiresAt IS NOT NULL AND otpExpiresAt > NOW()) AS live
+           FROM user
           WHERE email = ?
-            AND (? IS NULL OR otp_purpose = ?)
+            AND userType = ?
+            AND (? IS NULL OR otpPurpose = ?)
           LIMIT 1"
     );
-    mysqli_stmt_bind_param($stmt, "sss", $email, $purposeValue, $purposeValue);
+    mysqli_stmt_bind_param($stmt, "ssss", $email, $roleValue, $purposeValue, $purposeValue);
     mysqli_stmt_execute($stmt);
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     mysqli_stmt_close($stmt);
@@ -49,33 +62,34 @@ function dcss_otp_live(mysqli $conn, string $table, string $email, string $purpo
  * @param string $purpose 'signin' or 'reset' for production callers; '' only
  *                        for tests and legacy rows.
  */
-function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeconds = 600, string $purpose = ''): ?string
+function dcss_issue_otp(mysqli $conn, string $role, string $email, int $ttlSeconds = 600, string $purpose = ''): ?string
 {
-    if (!in_array($table, ['admin', 'customer'], true)) {
+    $roleValue = dcss_otp_role($role);
+    if ($roleValue === null) {
         return null;
     }
     $otp   = (string) random_int(100000, 999999);
     $hash  = password_hash($otp, PASSWORD_DEFAULT); // a 6-digit code is small, so use a slow salted hash
     $purposeValue = $purpose === '' ? null : $purpose;
 
-    // otp_attempts is deliberately NOT reset while a live code is in force: it
+    // otpAttempts is deliberately NOT reset while a live code is in force: it
     // is the brute-force budget for that window, and a re-issue must not hand
     // out fresh guesses.
     //
-    // Order matters: MySQL evaluates SET left to right, so otp_attempts has to
-    // read otp_expires_at *before* that column is overwritten. Assigning it
+    // Order matters: MySQL evaluates SET left to right, so otpAttempts has to
+    // read otpExpiresAt *before* that column is overwritten. Assigning it
     // last made it compare against the new (always future) expiry, so the
     // counter never reset and a capped address was locked out permanently.
     $stmt = mysqli_prepare(
         $conn,
-        "UPDATE {$table}
-            SET otp_attempts = IF(otp_expires_at IS NULL OR otp_expires_at < NOW(), 0, otp_attempts),
-                otp = ?,
-                otp_purpose = ?,
-                otp_expires_at = DATE_ADD(NOW(), INTERVAL ? SECOND)
-          WHERE email = ?"
+        "UPDATE user
+            SET otpAttempts = IF(otpExpiresAt IS NULL OR otpExpiresAt < NOW(), 0, otpAttempts),
+                otpCode = ?,
+                otpPurpose = ?,
+                otpExpiresAt = DATE_ADD(NOW(), INTERVAL ? SECOND)
+          WHERE email = ? AND userType = ?"
     );
-    mysqli_stmt_bind_param($stmt, "ssis", $hash, $purposeValue, $ttlSeconds, $email);
+    mysqli_stmt_bind_param($stmt, "ssiss", $hash, $purposeValue, $ttlSeconds, $email, $roleValue);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 
@@ -87,9 +101,10 @@ function dcss_issue_otp(mysqli $conn, string $table, string $email, int $ttlSeco
  * the attempt budget, matches the stored hash, and (when the stored code has a
  * purpose) was issued for the same purpose. Every rejected attempt counts.
  */
-function dcss_consume_otp(mysqli $conn, string $table, string $email, string $otp, int $maxAttempts = 5, string $purpose = ''): bool
+function dcss_consume_otp(mysqli $conn, string $role, string $email, string $otp, int $maxAttempts = 5, string $purpose = ''): bool
 {
-    if (!in_array($table, ['admin', 'customer'], true)) {
+    $roleValue = dcss_otp_role($role);
+    if ($roleValue === null) {
         return false;
     }
 
@@ -98,11 +113,11 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
     // their window.
     $stmt = mysqli_prepare(
         $conn,
-        "SELECT otp, otp_attempts, otp_purpose,
-                (otp_expires_at IS NULL OR otp_expires_at < NOW()) AS expired
-           FROM {$table} WHERE email = ? LIMIT 1"
+        "SELECT otpCode AS otp, otpAttempts AS otp_attempts, otpPurpose AS otp_purpose,
+                (otpExpiresAt IS NULL OR otpExpiresAt < NOW()) AS expired
+           FROM user WHERE email = ? AND userType = ? LIMIT 1"
     );
-    mysqli_stmt_bind_param($stmt, "s", $email);
+    mysqli_stmt_bind_param($stmt, "ss", $email, $roleValue);
     mysqli_stmt_execute($stmt);
     $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
     mysqli_stmt_close($stmt);
@@ -113,8 +128,8 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
     if ((int) $row['expired'] === 1) {
         // A lapsed window always restores the budget, or the address would
         // stay locked out for good.
-        $lapsed = mysqli_prepare($conn, "UPDATE {$table} SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_purpose = NULL WHERE email = ?");
-        mysqli_stmt_bind_param($lapsed, "s", $email);
+        $lapsed = mysqli_prepare($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0, otpPurpose = NULL WHERE email = ? AND userType = ?");
+        mysqli_stmt_bind_param($lapsed, "ss", $email, $roleValue);
         mysqli_stmt_execute($lapsed);
         mysqli_stmt_close($lapsed);
         return false;
@@ -129,16 +144,16 @@ function dcss_consume_otp(mysqli $conn, string $table, string $email, string $ot
     }
 
     if (!password_verify($otp, (string) $row['otp'])) {
-        $burn = mysqli_prepare($conn, "UPDATE {$table} SET otp_attempts = otp_attempts + 1 WHERE email = ?");
-        mysqli_stmt_bind_param($burn, "s", $email);
+        $burn = mysqli_prepare($conn, "UPDATE user SET otpAttempts = otpAttempts + 1 WHERE email = ? AND userType = ?");
+        mysqli_stmt_bind_param($burn, "ss", $email, $roleValue);
         mysqli_stmt_execute($burn);
         mysqli_stmt_close($burn);
         return false;
     }
 
     // Single use: clear it before the caller acts on the success.
-    $clear = mysqli_prepare($conn, "UPDATE {$table} SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_purpose = NULL WHERE email = ?");
-    mysqli_stmt_bind_param($clear, "s", $email);
+    $clear = mysqli_prepare($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0, otpPurpose = NULL WHERE email = ? AND userType = ?");
+    mysqli_stmt_bind_param($clear, "ss", $email, $roleValue);
     mysqli_stmt_execute($clear);
     mysqli_stmt_close($clear);
 

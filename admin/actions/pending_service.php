@@ -3,7 +3,7 @@
     dcss_session_start();
     include("../../app/connection.php");
 
-  dcss_require_post("../dashboard.php"); // POST + CSRF, or redirect back
+  dcss_require_post("../booking_list.php"); // POST + CSRF, or redirect back
 
     if(empty($_SESSION['adminID']))
     {
@@ -14,7 +14,7 @@
 
     if (empty($_POST['id'])) {
         $_SESSION['message_error'] = "No booking was chosen.";
-        echo "<script>window.location.href = '../dashboard.php';</script>";
+        echo "<script>window.location.href = '../booking_list.php';</script>";
         mysqli_close($conn);
         exit;
     }
@@ -26,12 +26,14 @@
     mysqli_stmt_bind_param($stmt, "i", $bookingID);
     mysqli_stmt_execute($stmt);
     $moved = mysqli_stmt_affected_rows($stmt) === 1;
+    require_once __DIR__ . '/../../app/audit.php';
+    dcss_audit_session($conn, 'check_in', 'booking', $bookingID, $moved ? 'Success' : 'Denied');
     mysqli_stmt_close($stmt);
 
     $_SESSION[$moved ? 'message_ok' : 'message_error'] = $moved
         ? "Booking #$bookingID moved to Pending Service."
         : "Booking #$bookingID is not waiting for check-in. Refresh the list and try again.";
 
-    echo "<script>window.location.href = '../dashboard.php';</script>";
+    echo "<script>window.location.href = '../booking_list.php';</script>";
     mysqli_close($conn);
 ?>

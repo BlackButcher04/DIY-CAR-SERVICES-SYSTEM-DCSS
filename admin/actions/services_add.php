@@ -14,8 +14,6 @@
         $price_range   =  mysqli_real_escape_string($conn,$_POST['price_range']);
         $deposit       =  mysqli_real_escape_string($conn,$_POST['deposit']);
 
-        $adminID = $_SESSION['adminID'];
-
         $image = $_FILES['serviceimg'];
 
         # check the blank
@@ -30,11 +28,13 @@
         // Validated, whitelisted and randomly named — see app/security.php.
         $stored_image = dcss_save_upload($image);
 
-        $query = "INSERT INTO services (service_name,image,description,price_range,deposit,adminID) values (?,?,?,?,?,?)";
+        $query = "INSERT INTO services (service_name,image,description,price_range,deposit) values (?,?,?,?,?)";
         $stmt = mysqli_prepare($conn, $query);
-        mysqli_stmt_bind_param($stmt, "ssssss", $service_name, $stored_image, $des, $price_range, $deposit, $adminID);
+        mysqli_stmt_bind_param($stmt, "sssss", $service_name, $stored_image, $des, $price_range, $deposit);
 
         if (mysqli_stmt_execute($stmt)) {
+            require_once __DIR__ . '/../../app/audit.php';
+            dcss_audit_session($conn, 'create', 'service', mysqli_insert_id($conn));
             # Service add successful
             $_SESSION['message_ok'] = "Service add Successfully.";
             echo "<script>

@@ -50,7 +50,7 @@ $maySend = $email !== false
 dcss_login_failed();
 
 if ($maySend) {
-    $stmt = mysqli_prepare($conn, "SELECT customerID FROM customer WHERE email = ? LIMIT 1");
+    $stmt = mysqli_prepare($conn, "SELECT userID FROM user WHERE email = ? AND userType = 'Customer' LIMIT 1");
     mysqli_stmt_bind_param($stmt, "s", $email);
     mysqli_stmt_execute($stmt);
     $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));

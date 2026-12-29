@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../app/mail.php';
 require_once __DIR__ . '/../../app/ratelimit.php';
 dcss_session_start();
 include "../../app/connection.php";
+require_once __DIR__ . '/../../app/access.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: forgot_password.php');
@@ -47,14 +48,15 @@ $maySend = $email !== false
 dcss_login_failed();
 
 if ($maySend) {
-    $stmt = mysqli_prepare($conn, "SELECT adminID FROM admin WHERE email = ? LIMIT 1");
+    $stmt = mysqli_prepare($conn, "SELECT userID FROM user WHERE email = ? AND userType IN ('Admin','Subadmin') LIMIT 1");
     mysqli_stmt_bind_param($stmt, "s", $email);
     mysqli_stmt_execute($stmt);
-    $exists = (bool) mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    $staff = dcss_staff_by_email($conn, $email);
+    $exists = dcss_staff_allowed($staff);
 
     // One message per live code, so an inbox cannot be flooded.
-    if ($exists && !dcss_otp_live($conn, 'admin', $email, 'reset')) {
-        $otp = dcss_issue_otp($conn, 'admin', $email, purpose: 'reset');
+    if ($exists && !dcss_otp_live($conn, strtolower($staff['userType']), $email, 'reset')) {
+        $otp = dcss_issue_otp($conn, strtolower($staff['userType']), $email, purpose: 'reset');
         if ($otp !== null) {
             dcss_send_otp_email($conn, $email, $otp, 'Your admin password reset code');
         }

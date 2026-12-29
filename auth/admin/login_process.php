@@ -5,6 +5,8 @@ require_once __DIR__ . '/../../app/mail.php';
 require_once __DIR__ . '/../../app/ratelimit.php';
 dcss_session_start();
 include "../../app/connection.php"; // Include your database connection file
+require_once __DIR__ . '/../../app/access.php';
+require_once __DIR__ . '/../../app/audit.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !dcss_csrf_verify()) {
     http_response_code(403);
@@ -25,7 +27,7 @@ use PHPMailer\PHPMailer\Exception;
 // Check if the email is set in the POST request
 if (isset($_POST['email'])) {
     $email = mysqli_real_escape_string($conn, $_POST['email']);
-    $pass = mysqli_real_escape_string($conn, $_POST['pass']);
+    $pass = (string) $_POST['pass'];
 
     if(empty($_POST['email']) or empty($_POST['pass']))
     {
@@ -51,15 +53,21 @@ if (isset($_POST['email'])) {
 
         // Check if the email exists in the database AND the password matches.
         // Without this, knowing an admin address is enough to start a session.
-        $stmt_check = mysqli_prepare($conn, "SELECT adminID, pass FROM admin WHERE email = ?");
+        $stmt_check = mysqli_prepare($conn, "SELECT userID, password, userType FROM user WHERE email = ? AND userType IN ('Admin','Subadmin') LIMIT 1");
         mysqli_stmt_bind_param($stmt_check, "s", $email);
         mysqli_stmt_execute($stmt_check);
         $admin_row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_check));
 
-        if (!$admin_row || !password_verify($pass, $admin_row['pass'])) {
+        if (!$admin_row || !password_verify($pass, $admin_row['password'])) {
             dcss_login_failed();
+            dcss_audit($conn, 'Guest', null, 'login', 'staff', null, 'Failed');
             die("<script>alert('Invalid email or password.');
             window.location.href='login.php';</script>");
+        }
+        if (!dcss_staff_allowed(dcss_staff_record($conn, (int)$admin_row['userID']))) {
+            dcss_audit($conn, $admin_row['userType'], (int)$admin_row['userID'], 'login', 'staff', null, 'Denied');
+            http_response_code(403);
+            exit('Access denied. This account requires Admin approval.');
         }
 
         // From here the password is known good, so the caller is past the
@@ -74,9 +82,9 @@ if (isset($_POST['email'])) {
             // Random, single-use, 10 minutes — see ../../app/otp.php. Skipped when
             // a live code already exists, so signing in repeatedly cannot flood
             // the inbox; the code already sent still works.
-            $otp = dcss_otp_live($conn, 'admin', $email, 'signin')
+            $otp = dcss_otp_live($conn, strtolower($admin_row['userType']), $email, 'signin')
                 ? null
-                : dcss_issue_otp($conn, 'admin', $email, purpose: 'signin');
+                : dcss_issue_otp($conn, strtolower($admin_row['userType']), $email, purpose: 'signin');
 
             if ($otp === null) {
                 // A live code is in force: go straight to the entry form.

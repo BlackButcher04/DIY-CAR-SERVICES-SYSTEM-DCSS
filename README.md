@@ -19,6 +19,7 @@ PHP 8 / MySQL, server-rendered. No Composer install and no build step — clone,
 | `install.php` | One-time web installer (creates the database, schema, seed and first admin) |
 | `.env.example` | Server settings template — copy to `.env` and fill in your own values |
 | `docs/INSTALL.md` | Full installation guide for **Debian 12** (Apache/PHP 8.2/MariaDB) and **Windows** (Laragon/XAMPP) |
+| `docs/DATABASE-ERD.png` | Current-schema UML entity-relationship diagram (generated from `database/dcss.sql`) |
 | `auth/` | Customer auth — sign in, sign up, email OTP, reset, logout |
 | `auth/admin/` | Admin auth — password + OTP sign-in and reset |
 | `customer/` | Portal — pages; POST handlers in `customer/actions/` |
@@ -37,13 +38,17 @@ PHP 8 / MySQL, server-rendered. No Composer install and no build step — clone,
 **Customer**
 - Register, sign in, reset password by email OTP
 - Manage vehicles (plate, brand, model, year, photo), limited per account
-- Book: pick service → slot → review → pay deposit
-- Current and previous bookings with live status
+- Book: pick one or more services → slot → review → pay combined deposit
+- Current and previous bookings with live status, payment state and review links
+- Payment records page with each deposit's gateway state (Valid/Invalid), method, bill number and payment date
+- Rate a completed service once (1–5 stars + comment); review links are tied to the signed-in account and shown to staff
+- Send feedback from the portal, linked to the signed-in account; the public contact form is message-only and anonymous
 - Account settings and password change
 
 **Admin**
 - Dashboard with KPIs and the booking workflow
 - Current/previous booking lists, printable job report (TCPDF)
+- Payment records with gateway state (Valid/Invalid), method, bill number and payment date
 - Service catalogue CRUD with pricing, deposit and image
 - Storefront: branding, banners, accent colour, availability, map location
 - Payment gateway and staff account settings
@@ -104,7 +109,7 @@ load on every page or icons silently vanish.
 | Concern | How it is handled |
 | --- | --- |
 | Sessions | Hardened cookie params (HttpOnly, SameSite=Lax, Secure over HTTPS), `use_strict_mode`, ID rotated on login |
-| Authorization | Separate `customerID` / `adminID` guards; a customer session does not satisfy an admin page |
+| Authorization | One `user` identity with a `Customer` / `Admin` role; separate portal/admin guards — a customer session never satisfies an admin page |
 | CSRF | Token on every POST form, `dcss_require_post()` / `dcss_csrf_verify()` on every state-changing script — sign-in, sign-up, contact form and booking steps included |
 | Ownership | Vehicle and booking lookups are scoped to the signed-in customer, never a request parameter |
 | Deletes | POST + CSRF + session-scoped, in that order |
@@ -237,6 +242,33 @@ composer update      # updates bundled packages (commit vendor/ + composer.lock 
 rollback. A database imported from `database/dcss.sql` already includes them; only
 databases created before a change need that file.
 
+The **2026-12-27 user-centred cleanup** is a one-way migration: back up first, then run
+`database/upgrades/2026-12-27-user-centred.sql` exactly once. It merges `admin` and
+`customer` into `user`, adds role subtypes, moves payment data into `payment`, and drops
+the redundant columns listed in `database/README.md`. Then run
+`database/upgrades/2026-12-27-rename-car-to-vehicle.sql` to rename the `car` table to
+`Vehicle`, and `database/upgrades/2026-12-27-rename-carid-to-vehicleid.sql` to rename
+the `Vehicle` primary key and booking foreign key from `carID` to `vehicleID`.
+Restoring the backup is the rollback.
+
+The **2026-12-28 booking-service cleanup** must run after the three migrations
+above. It replaces `booking.servicesID` with the `booking_service` line-item table
+and temporarily adds `booking.totalAmount`, the sum of the selected services' deposits.
+Back up first, then run `database/upgrades/2026-12-28-booking-service.sql` once. Then run
+`database/upgrades/2026-12-28-drop-booking-service-price.sql` to remove the unused
+`booking_service.servicePrice` snapshot column, and finally run
+`database/upgrades/2026-12-28-drop-booking-total-amount.sql` to remove the
+`booking.totalAmount` copy. `payment.depositAmount` and the sum of the selected
+services' deposits remain the source of truth for the amount.
+
+Then run `database/upgrades/2026-12-28-payment-status.sql` to convert payment
+states to `Valid`/`Invalid` and `Book Unsuccessful (Unpaid)` to `Pending Payment`.
+Then run `database/upgrades/2026-12-28-booking-feedback.sql` to add
+`feedback.bookingID` and `feedback.rating`, with one review per completed booking.
+Finally run `database/upgrades/2026-12-28-feedback-identity-cleanup.sql` to remove
+the duplicated `feedback.name`, `feedback.email` and `feedback.subject` fields;
+the migration first links legacy feedback to the matching Customer account.
+
 ### nginx
 
 Apache reads the bundled `.htaccess` files. On nginx add the equivalent to the server block:
@@ -260,6 +292,8 @@ php tests/otp_disclosure_test.php  # no code ever appears in a response
 php tests/otp_throttle_test.php    # limiter arithmetic, cooldown recovery, live-code rule
 php tests/hardening_test.php       # slot uniqueness, daily capacity, payment verification, forged links
 php tests/admin_workflow_test.php  # admin sign-in, service edit, status preconditions
+php tests/feedback_flow_test.php   # completed-booking review, ownership, validation, one review per booking
+php tests/schema_v2_test.php       # user-centred tables, constraints and data relationships (no server needed)
 php tests/mail_settings_test.php   # save/clear mail settings, write-only password, honest test send (skips if real SMTP settings are saved)
 php tests/links_test.php           # static: every .php reference resolves (no server needed)
 php tests/security_hardening_test.php # CSRF on every POST, hashed + purpose-bound OTPs, safe uploads, bound report dates
@@ -318,6 +352,7 @@ They require the server to be running and point at `http://127.0.0.1:8080` unles
 ├── tests/                  regression checks
 ├── docs/INSTALL.md         Debian 12 + Windows installation guide
 ├── database/               dcss.sql (schema), seed.sql (neutral row), upgrades/, README
+├── PROJECT.md              living project reference and progress log
 ├── images/                 media, with .htaccess denying execution
 └── vendor/                 bundled PHP packages (committed, no install needed)
 ```
@@ -334,3 +369,13 @@ sweep (status codes, layout overflow, icon rendering, console errors).
 <a href="https://openai.com/codex"><img src="https://img.shields.io/badge/Codex-contributor-412991?logo=openai&logoColor=white" alt="Codex"></a>
 
 Claude Code ✦ Anthropic · Codex ✦ OpenAI
+# Staff access and audit (2026-12-28)
+
+The installed Admin is the sole account that can open User access control, Customer actions audit, and Admin/Subadmin actions audit. Admin creates a subadmin with a temporary password. The account starts Pending and cannot sign in or reset its password until Admin approves it. Admin can reject a pending account or revoke an approved one. Each backend request rechecks the approval state, including requests from existing sessions. Approved subadmins can use only the console functions explicitly granted by Admin. Customers have no route to request or convert to staff.
+
+Audit events begin when the upgrade is installed; older activity is not reconstructed. The two Admin-only views show the latest 200 events per stream. Events record actor ID and role, fixed action and resource labels, resource ID, timestamp, and outcome. Passwords, OTPs, SMTP settings, payment credentials, submitted text, and other secrets are never written to the event table. Application audit inserts cover staff account creation and approval decisions, staff and customer sign-in, customer signup and account/vehicle/review/feedback writes, booking reservation and workflow transitions, service catalogue writes, and mail settings changes. Other settings writes, payment callbacks, logouts, anonymous requests, and historical changes are not yet comprehensively instrumented. Audit insertion failures are logged server-side and do not block the primary operation. The table is application append-only, without database-level immutability or retention enforcement.
+
+Per-subadmin permissions: approved subadmins start with every grant unchecked. Admin assigns dashboard, bookings and workflow actions, payment records, service PDF report, services CRUD, website preferences, operations settings, payment gateway, and email settings independently in User Access Control. Missing grants are denied server-side on pages, direct actions and PDF requests, and changes take effect on the next request. Dashboard and individual booking actions are independently guarded. Approved staff retain account settings, logout, and a minimal landing page. The original Admin retains full access; User Access Control and both audit views remain Admin-only. Permission changes are audited.
+
+
+Release blockers: the earlier email identity ambiguity (the same address may exist in more than one role) still needs a product decision, and audit coverage remains incomplete for settings writes, payment callbacks, logouts, anonymous requests, and historical changes.

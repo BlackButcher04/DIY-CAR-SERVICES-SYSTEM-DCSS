@@ -19,7 +19,7 @@
 
     // Scope the lookup to the signed-in customer: car_selected arrives from the
     // client, so a car they do not own must not become selectable.
-    $stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+    $stmt = mysqli_prepare($conn, "SELECT * FROM Vehicle WHERE vehicleID = ? AND customerID = ?");
     mysqli_stmt_bind_param($stmt, "ii", $_SESSION['car_selected'], $_SESSION['customerID']);
     mysqli_stmt_execute($stmt);
     $vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
@@ -41,8 +41,8 @@
 
 <div class="page-head">
     <div>
-        <h1>Which service does it need?</h1>
-        <p><?= htmlspecialchars($vehicle['plate_number'] . ' · ' . $vehicle['brand'] . ' ' . $vehicle['model'] . ' ' . $vehicle['mac_year']) ?></p>
+        <h1>Which services does it need?</h1>
+        <p><?= htmlspecialchars($vehicle['plate_number'] . ' · ' . $vehicle['brand'] . ' ' . $vehicle['model'] . ' ' . $vehicle['mac_year']) ?> · Select one or more services.</p>
     </div>
     <div class="actions">
         <a class="btn btn-soft" href="vehicle_list.php"><i data-lucide="arrow-left"></i> Change vehicle</a>
@@ -54,7 +54,7 @@
     <div class="tile-grid" style="margin-bottom:20px">
         <?php while ($service = mysqli_fetch_array($execute_services)): ?>
             <label class="tile">
-                <input type="radio" name="service" value="<?= (int) $service['servicesID'] ?>" required>
+                <input type="checkbox" name="service[]" value="<?= (int) $service['servicesID'] ?>">
                 <span class="tick"><i data-lucide="check"></i></span>
                 <div class="thumb"><img src="<?= htmlspecialchars($service['image']) ?>" alt="" loading="lazy"></div>
                 <div class="body">

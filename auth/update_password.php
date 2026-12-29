@@ -35,7 +35,7 @@ if (strlen($new_password) < 8) {
 }
 
 $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-$stmt   = mysqli_prepare($conn, "UPDATE customer SET pass = ? WHERE email = ?");
+$stmt   = mysqli_prepare($conn, "UPDATE user SET password = ? WHERE email = ? AND userType = 'Customer'");
 mysqli_stmt_bind_param($stmt, "ss", $hashed, $email);
 $ok = mysqli_stmt_execute($stmt);
 mysqli_stmt_close($stmt);

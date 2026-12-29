@@ -16,18 +16,20 @@
         $phone   =  mysqli_real_escape_string($conn,$_POST['phone']);
 
         # sql for update
-        $update_sql="UPDATE customer 
-                    SET     fname  = '$fname',
-                            lname  = '$lname',
+        $update_sql="UPDATE user
+                    SET     firstName  = '$fname',
+                            lastName  = '$lname',
                             email  = '$email',
-                            phone  = '$phone'
-                    WHERE   customerID  = '$id'";
+                            phoneNo  = '$phone'
+                    WHERE   userID  = '$id' AND userType = 'Customer'";
 
         # verify the sql execution
         if(mysqli_query($conn,$update_sql))
         {
             # Service update successful
             $_SESSION['message_ok'] = "Personal Information update Successfully.";
+            require_once __DIR__ . '/../../app/audit.php';
+            dcss_audit_session($conn, 'update', 'customer', (int)$id);
             echo "<script>
                     window.location.href = '../account_settings.php';
                 </script>";
