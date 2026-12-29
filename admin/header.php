@@ -13,17 +13,27 @@
     $customize_execute = mysqli_query($conn, $customize_sql);
     $customize = mysqli_fetch_array($customize_execute);
 
-    $adminID = $_SESSION['adminID'];
-    $admin_sql = "SELECT * FROM admin WHERE adminID = $adminID";
+    $adminID = (int) $_SESSION['adminID'];
+    $admin_sql = "SELECT * FROM user WHERE userID = $adminID AND userType IN ('Admin','Subadmin')";
     $admin_execute = mysqli_query($conn, $admin_sql);
     $admin = mysqli_fetch_array($admin_execute);
+    if (!$admin) {
+        die("<script>alert('Invalid Access. Please login.');
+        window.location.href = '../auth/logout.php';</script>");
+    }
+    require_once __DIR__ . '/../app/access.php';
+    $staffAccess = ['userID'=>$adminID, 'userType'=>$admin['userType']];
+    $staffCan = static fn(string $key): bool => dcss_staff_can($conn, $staffAccess, $key);
+    $homePage = $staffCan('dashboard') ? 'dashboard.php' : 'landing.php';
 
     $brand = dcss_brand($customize['colour'] ?? 'deep-purple');
 
     $titles = [
         'dashboard.php' => ['Dashboard', 'Workshop performance today'],
+        'landing.php' => ['Staff home', 'Your workshop account'],
         'booking_list.php' => ['Current Bookings', 'Active and upcoming jobs'],
         'past_booking_list.php' => ['Previous Bookings', 'Completed service history'],
+        'payment_records.php' => ['Payment Records', 'Every booking payment and its status'],
         'services_list.php' => ['Service Catalogue', 'What your workshop offers'],
         'services_add.php' => ['Add Service', 'Create a new service package'],
         'services_update.php' => ['Edit Service', 'Update service details'],
@@ -63,40 +73,66 @@
 <body style="--brand: <?= $brand ?>; --brand-soft: color-mix(in srgb, <?= $brand ?> 10%, #fff); --brand-line: color-mix(in srgb, <?= $brand ?> 24%, #fff);">
 <div class="app">
     <aside class="sidebar" id="sidebar">
-        <a class="sidebar-brand" href="dashboard.php">
+        <a class="sidebar-brand" href="<?= $homePage ?>">
             <img src="<?= htmlspecialchars($customize['logo']) ?>" alt="<?= htmlspecialchars($customize['webtitle']) ?>">
             <div>
                 <div class="name"><?= htmlspecialchars($customize['webtitle']) ?></div>
-                <div class="role">Workshop admin</div>
+                <div class="role"><?= ($admin['userType'] ?? '') === 'Subadmin' ? 'Workshop subadmin' : 'Workshop admin' ?></div>
             </div>
         </a>
         <nav class="sidebar-nav">
-            <div class="sidebar-label">Overview</div>
+            <?php if ($staffCan('dashboard')): ?><div class="sidebar-label">Overview</div>
             <a href="dashboard.php" class="nav-item<?= dcss_active('dashboard.php') ?>"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+            <?php endif; ?>
+            <?php if (!$staffCan('dashboard')): ?><a href="landing.php" class="nav-item<?= dcss_active('landing.php') ?>"><i data-lucide="house"></i> Staff home</a><?php endif; ?>
 
+            <?php if ($staffCan('bookings') || $staffCan('payment_records')): ?>
             <div class="sidebar-label">Bookings</div>
+            <?php endif; ?>
+            <?php if ($staffCan('bookings')): ?>
             <a href="booking_list.php" class="nav-item<?= dcss_active('booking_list.php') ?>"><i data-lucide="calendar-clock"></i> Current bookings</a>
             <a href="past_booking_list.php" class="nav-item<?= dcss_active('past_booking_list.php') ?>"><i data-lucide="history"></i> Previous bookings</a>
+            <?php endif; ?>
+            <?php if ($staffCan('payment_records')): ?>
+            <a href="payment_records.php" class="nav-item<?= dcss_active('payment_records.php') ?>"><i data-lucide="receipt-text"></i> Payment records</a>
+            <?php endif; ?>
 
+            <?php if ($staffCan('services_crud')): ?>
             <div class="sidebar-label">Workshop</div>
             <a href="services_list.php" class="nav-item<?= dcss_active('services_list.php') ?>"><i data-lucide="wrench"></i> Service catalogue</a>
+            <?php endif; ?>
 
+            <?php if ($staffCan('website_preferences') || $staffCan('operations_settings') || $staffCan('payment_gateway') || $staffCan('email_settings')): ?>
             <div class="sidebar-label">Storefront</div>
+            <?php endif; ?>
+            <?php if ($staffCan('website_preferences')): ?>
             <a href="website_preferences.php" class="nav-item<?= dcss_active('website_preferences.php') ?>"><i data-lucide="palette"></i> Website preferences</a>
+            <?php endif; ?>
+            <?php if ($staffCan('operations_settings')): ?>
             <a href="operations_settings.php" class="nav-item<?= dcss_active('operations_settings.php') ?>"><i data-lucide="sliders-horizontal"></i> Operations</a>
+            <?php endif; ?>
+            <?php if ($staffCan('payment_gateway')): ?>
             <a href="payment_account.php" class="nav-item<?= dcss_active('payment_account.php') ?>"><i data-lucide="credit-card"></i> Payment gateway</a>
+            <?php endif; ?>
+            <?php if ($staffCan('email_settings')): ?>
             <a href="email_settings.php" class="nav-item<?= dcss_active('email_settings.php') ?>"><i data-lucide="mail"></i> Email settings</a>
+            <?php endif; ?>
 
             <div class="sidebar-label">Account</div>
             <a href="account_settings.php" class="nav-item<?= dcss_active('account_settings.php') ?>"><i data-lucide="user-round"></i> My account</a>
+            <?php if (($admin['userType'] ?? '') === 'Admin'): ?>
+            <a href="user_access_control.php" class="nav-item<?= dcss_active('user_access_control.php') ?>"><i data-lucide="users"></i> User access control</a>
+            <a href="audit_customer.php" class="nav-item<?= dcss_active('audit_customer.php') ?>"><i data-lucide="list-checks"></i> Customer audit</a>
+            <a href="audit_staff.php" class="nav-item<?= dcss_active('audit_staff.php') ?>"><i data-lucide="shield-check"></i> Staff audit</a>
+            <?php endif; ?>
             <a href="../auth/logout.php" class="nav-item" onclick="return dcss.confirmGo('../auth/logout.php','Log out of the admin console?')"><i data-lucide="log-out"></i> Log out</a>
         </nav>
         <div class="sidebar-foot">
             <a class="user-card" href="account_settings.php">
-                <span class="avatar"><?= dcss_initials($admin['fname'] ?? '', $admin['lname'] ?? '') ?></span>
+                <span class="avatar"><?= dcss_initials($admin['firstName'] ?? '', $admin['lastName'] ?? '') ?></span>
                 <span class="who">
-                    <b><?= htmlspecialchars(trim(($admin['fname'] ?? '') . ' ' . ($admin['lname'] ?? ''))) ?></b>
-                    <span><?= htmlspecialchars($admin['status'] ?? 'Administrator') ?></span>
+                    <b><?= htmlspecialchars(trim(($admin['firstName'] ?? '') . ' ' . ($admin['lastName'] ?? ''))) ?></b>
+                    <span><?= ($admin['userType'] ?? '') === 'Subadmin' ? 'Subadmin' : 'Administrator' ?></span>
                 </span>
             </a>
         </div>
@@ -111,6 +147,6 @@
             </div>
             <div class="spacer"></div>
             <?= dcss_theme_toggle() ?>
-            <a class="pill" href="booking_list.php"><i data-lucide="activity"></i> Live jobs</a>
+            <?php if ($staffCan('bookings')): ?><a class="pill" href="booking_list.php"><i data-lucide="activity"></i> Live jobs</a><?php endif; ?>
         </header>
         <main class="page">

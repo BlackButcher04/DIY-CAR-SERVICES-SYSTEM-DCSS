@@ -20,24 +20,26 @@
         $new_pass       =  mysqli_real_escape_string($conn,$_POST['new']);
         $confirm_pass   =  mysqli_real_escape_string($conn,$_POST['confirm']);
 
-        $findpass_sql   =  "SELECT pass FROM admin WHERE adminID  = '$id'";
+        $findpass_sql   =  "SELECT password FROM user WHERE userID = '$id' AND userType IN ('Admin','Subadmin')";
         $findpass_query =  mysqli_query($conn,$findpass_sql);
         $findpass       =  mysqli_fetch_array($findpass_query);
-        $password       = $findpass['pass'];
+        $password       = $findpass['password'];
 
         if (password_verify($current_pass, $password)){
             if ($new_pass == $confirm_pass) {
                 $hashed_password = password_hash($new_pass, PASSWORD_DEFAULT);
                 # sql for update
-                $update_sql="UPDATE admin 
-                            SET     pass  = '$hashed_password'
-                            WHERE   adminID  = '$id'";
+                $update_sql="UPDATE user
+                            SET     password  = '$hashed_password'
+                            WHERE   userID  = '$id' AND userType IN ('Admin','Subadmin')";
 
                 # verify the sql execution
                 if(mysqli_query($conn,$update_sql))
                 {
                     # password update successful
                     $_SESSION['message_ok'] = "Your password reset Successfully.";
+                    require_once __DIR__ . '/../../app/audit.php';
+                    dcss_audit_session($conn, 'password_change', 'staff_account', (int)$id);
                     echo "<script>
                             window.location.href = '../account_settings.php';
                         </script>";

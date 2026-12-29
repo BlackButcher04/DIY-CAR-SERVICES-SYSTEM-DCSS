@@ -109,19 +109,27 @@ if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
                         $locked = true;
                     } else {
                         $hash = password_hash($password, PASSWORD_DEFAULT);
-                        $stmt = $db->prepare("INSERT INTO admin (email, pass, fname, lname, status, phone) VALUES (?, ?, ?, ?, 'Admin', '')");
-                        $stmt->bind_param('ssss', $email, $hash, $fname, $lname);
+                        $stmt = $db->prepare("INSERT INTO user (firstName, lastName, email, password, phoneNo, userType) VALUES (?, ?, ?, ?, '', 'Admin')");
+                        $stmt->bind_param('ssss', $fname, $lname, $email, $hash);
+                        $stmt->execute();
+                        $stmt->close();
+                        $newAdminID = (int) $db->insert_id;
+                        $stmt = $db->prepare("INSERT INTO admin (userID) VALUES (?)");
+                        $stmt->bind_param('i', $newAdminID);
                         $stmt->execute();
                         $stmt->close();
                         // Sign the new admin in directly: a sign-in code can only be
                         // emailed once SMTP is configured, which happens in the console.
-                        $newAdminID = (int) $db->insert_id;
                         dcss_login_reset();
                         dcss_session_regenerate();
                         $_SESSION['adminID'] = $newAdminID;
+                        $_SESSION['userID']  = $newAdminID;
+                        $_SESSION['userType'] = 'Admin';
                         $_SESSION['email']   = $email;
                         $_SESSION['status']  = 'Admin';
                         $_SESSION['lname']   = $lname;
+                        $_SESSION['fname']   = $fname;
+                        $_SESSION['firstName'] = $fname;
                         $_SESSION['message_ok'] = "Login Successfully! Welcome, $lname";
                         $done = true;
                     }

@@ -29,7 +29,7 @@
         <p>Review completed service history and print a booking report.</p>
     </div>
     <div class="actions">
-        <a class="btn btn-primary" href="done_report.php?date1=<?= htmlspecialchars($firstdate ?? '') ?>&amp;date2=<?= htmlspecialchars($seconddate ?? '') ?>" target="_blank"><i data-lucide="printer"></i> Print report</a>
+        <?php if ($staffCan('service_pdf_report')): ?><a class="btn btn-primary" href="done_report.php?date1=<?= htmlspecialchars($firstdate ?? '') ?>&amp;date2=<?= htmlspecialchars($seconddate ?? '') ?>" target="_blank"><i data-lucide="printer"></i> Print report</a><?php endif; ?>
     </div>
 </div>
 
@@ -70,7 +70,8 @@
                         <th>Plate number</th>
                         <th>Brand &amp; model</th>
                         <th>Service</th>
-                        <th class="num">Deposit paid</th>
+                        <th class="num">Deposit</th>
+                        <th>Payment</th>
                         <th>Time</th>
                         <th>Date</th>
                         <th>Status</th>
@@ -83,18 +84,22 @@
                                 $query_bookinglist = "
                                 SELECT
                                     booking.bookingID,
-                                    car.model,
-                                    car.brand,
-                                    car.mac_year,
-                                    car.plate_number,
-                                    services.service_name,
-                                    booking.pay_amount,
+                                    Vehicle.model,
+                                    Vehicle.brand,
+                                    Vehicle.mac_year,
+                                    Vehicle.plate_number,
+                                    (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+                                       FROM booking_service bs
+                                       INNER JOIN services s ON s.servicesID = bs.servicesID
+                                      WHERE bs.bookingID = booking.bookingID) AS service_name,
+                                    payment.depositAmount AS pay_amount,
+                                    payment.paymentStatus,
                                     booking.booking_time,
                                     booking.booking_date,
                                     booking.status
                                 FROM booking
-                                INNER JOIN car ON booking.carID = car.carID
-                                INNER JOIN services ON booking.servicesID = services.servicesID
+                                INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+                                INNER JOIN payment ON payment.bookingID = booking.bookingID
                                 WHERE booking.status = 'Available for Pickup'
                                 AND (booking.booking_date BETWEEN ? AND ?)";
 
@@ -112,6 +117,7 @@
                             <td><?= htmlspecialchars($list['brand'] . ' ' . $list['model'] . ' ' . $list['mac_year']) ?></td>
                             <td><?= htmlspecialchars($list['service_name']) ?></td>
                             <td class="num"><?= dcss_money($list['pay_amount']) ?></td>
+                            <td><span class="badge <?= dcss_payment_class($list['paymentStatus']) ?>"><?= htmlspecialchars($list['paymentStatus']) ?></span></td>
                             <td><?= htmlspecialchars($list['booking_time']) ?></td>
                             <td><?= htmlspecialchars($list['booking_date']) ?></td>
                             <td><span class="badge <?= dcss_status_class($list['status']) ?>"><?= htmlspecialchars($list['status']) ?></span></td>
@@ -123,18 +129,22 @@
                             $query_bookinglist = "
                             SELECT
                                 booking.bookingID,
-                                car.model,
-                                car.brand,
-                                car.mac_year,
-                                car.plate_number,
-                                services.service_name,
-                                booking.pay_amount,
+                                Vehicle.model,
+                                Vehicle.brand,
+                                Vehicle.mac_year,
+                                Vehicle.plate_number,
+                                (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+                                   FROM booking_service bs
+                                   INNER JOIN services s ON s.servicesID = bs.servicesID
+                                  WHERE bs.bookingID = booking.bookingID) AS service_name,
+                                payment.depositAmount AS pay_amount,
+                                payment.paymentStatus,
                                 booking.booking_time,
                                 booking.booking_date,
                                 booking.status
                             FROM booking
-                            INNER JOIN car ON booking.carID = car.carID
-                            INNER JOIN services ON booking.servicesID = services.servicesID
+                            INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
+                            INNER JOIN payment ON payment.bookingID = booking.bookingID
                             WHERE booking.status = 'Available for Pickup'";
 
                             # Execute the query
@@ -149,6 +159,7 @@
                             <td><?= htmlspecialchars($list['brand'] . ' ' . $list['model'] . ' ' . $list['mac_year']) ?></td>
                             <td><?= htmlspecialchars($list['service_name']) ?></td>
                             <td class="num"><?= dcss_money($list['pay_amount']) ?></td>
+                            <td><span class="badge <?= dcss_payment_class($list['paymentStatus']) ?>"><?= htmlspecialchars($list['paymentStatus']) ?></span></td>
                             <td><?= htmlspecialchars($list['booking_time']) ?></td>
                             <td><?= htmlspecialchars($list['booking_date']) ?></td>
                             <td><span class="badge <?= dcss_status_class($list['status']) ?>"><?= htmlspecialchars($list['status']) ?></span></td>

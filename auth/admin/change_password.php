@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../app/security.php';
 require_once __DIR__ . '/../../app/otp.php';
 dcss_session_start();
 include "../../app/connection.php";
+    require_once __DIR__ . '/../../app/access.php';
 require_once __DIR__ . '/../../app/ui.php';
 
 #Retrieve data of design set by garage from database
@@ -21,11 +22,12 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
     $otp = $_POST['otp'];
 
     // Expiry, attempt cap and single use are enforced inside the helper.
-    if (dcss_consume_otp($conn, 'admin', $email, (string) $otp, purpose: 'reset')) {
+    $resetStaff = dcss_staff_by_email($conn, $email);
+    if (dcss_staff_allowed($resetStaff) && dcss_consume_otp($conn, strtolower($resetStaff['userType']), $email, (string) $otp, purpose: 'reset')) {
         // OTP consumed: bind the verified identity to the session so the reset
         // form cannot name another account.
         $_SESSION['admin_reset_email'] = $email;
-        $stmt2 = mysqli_prepare($conn, "UPDATE admin SET otp = NULL WHERE email = ?");
+        $stmt2 = mysqli_prepare($conn, "UPDATE user SET otpCode = NULL WHERE email = ? AND userType IN ('Admin','Subadmin')");
         mysqli_stmt_bind_param($stmt2, "s", $email);
 
         if (mysqli_stmt_execute($stmt2)) {

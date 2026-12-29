@@ -31,23 +31,34 @@ if (isset($_POST['signup'])) {
             window.history.back();</script>");
         }
         if($pass === $confirmpass){
-            $sql_email = "SELECT * from customer where email = '$email'";
+            $sql_email = "SELECT userID FROM user WHERE email = '$email' AND userType = 'Customer'";
             $email_execute = mysqli_query($conn, $sql_email);
 
             if (mysqli_num_rows($email_execute) == 0){ // Check existed Email.
                 //hash password
                 $hashed_password = password_hash($pass, PASSWORD_DEFAULT);
                 // Insert the user into the database with the hashed password
-                $insert_sql = "INSERT INTO customer (fname, lname, pass, phone, email) 
-                VALUES ('$fname', '$lname','$hashed_password','$phone','$email')";
+                $insert_sql = "INSERT INTO user (firstName, lastName, email, password, phoneNo, userType)
+                VALUES ('$fname', '$lname', '$email', '$hashed_password', '$phone', 'Customer')";
 
                 $insert_query = mysqli_query($conn, $insert_sql);
 
                 if ($insert_query) {
-                    echo "<script>
-                            alert('Sign up successfully');
-                            window.location.href = 'login.php';
+                    $newUserID = (int) mysqli_insert_id($conn);
+                    if (mysqli_query($conn, "INSERT INTO customer (userID) VALUES ($newUserID)")) {
+                        require_once __DIR__ . '/../app/audit.php';
+                        dcss_audit($conn, 'Customer', $newUserID, 'create', 'customer', $newUserID);
+                        echo "<script>
+                                alert('Sign up successfully');
+                                window.location.href = 'login.php';
+                            </script>";
+                    } else {
+                        mysqli_query($conn, "DELETE FROM user WHERE userID = $newUserID");
+                        error_log("signup: " . mysqli_error($conn));
+                        echo "<script>alert('Could not create the account. Please try again.');
+                        window.history.back();
                         </script>";
+                    }
                 } else {
                     error_log("signup: " . mysqli_error($conn));
                     echo "<script>alert('Could not create the account. Please try again.');

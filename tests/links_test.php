@@ -51,6 +51,15 @@ foreach ($targets as $rel) {
             norm_path(($dir !== '' ? "$dir/" : '') . $stripped),
             norm_path($stripped),
         ];
+        // Staff route identifiers are relative to the admin console, not app/.
+        $lineStart = strrpos(substr($src, 0, $offset), "\n");
+        $lineStart = $lineStart === false ? 0 : $lineStart + 1;
+        $linePrefix = substr($src, $lineStart, $offset - $lineStart);
+        $isStaffRoute = ($rel === 'app/access.php' && preg_match("/^'\\s*=>/", substr($src, $offset + strlen($token))))
+            || ($rel === 'app/connection.php' && str_contains($linePrefix, 'in_array($dcssRelative, ['));
+        if ($isStaffRoute) {
+            $candidates = [norm_path('admin/' . $stripped)];
+        }
         $ok = false;
         foreach ($candidates as $cand) {
             if ($cand !== '' && is_file("$root/$cand")) { $ok = true; break; }

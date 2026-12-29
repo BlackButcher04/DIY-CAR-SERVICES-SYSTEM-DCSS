@@ -105,7 +105,7 @@ require_once __DIR__ . '/../app/otp.php';
 
 $email = 'user123@gmail.com';
 $cleanup = function () use ($conn, $email) {
-    mysqli_query($conn, "UPDATE customer SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
+    mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email' AND userType = 'Customer'");
 };
 
 $cleanup();
@@ -114,22 +114,22 @@ check('a code is issued', $code !== null && strlen($code) === 6);
 
 check('a wrong code is rejected', !dcss_consume_otp($conn, 'customer', $email, '000000'));
 
-$row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp_attempts FROM customer WHERE email = '$email'"));
-check('a wrong code burns an attempt', (int) $row['otp_attempts'] === 1);
+$row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otpAttempts FROM user WHERE email = '$email' AND userType = 'Customer'"));
+check('a wrong code burns an attempt', (int) $row['otpAttempts'] === 1);
 
 check('the right code is accepted', dcss_consume_otp($conn, 'customer', $email, $code));
 
-$row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otp FROM customer WHERE email = '$email'"));
+$row = mysqli_fetch_assoc(mysqli_query($conn, "SELECT otpCode AS otp FROM user WHERE email = '$email' AND userType = 'Customer'"));
 check('the code is single use', $row['otp'] === null);
 
 check('replaying it fails', !dcss_consume_otp($conn, 'customer', $email, $code));
 
 $code = dcss_issue_otp($conn, 'customer', $email);
-mysqli_query($conn, "UPDATE customer SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpExpiresAt = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email' AND userType = 'Customer'");
 check('an expired code is rejected', !dcss_consume_otp($conn, 'customer', $email, $code));
 
 $code = dcss_issue_otp($conn, 'customer', $email);
-mysqli_query($conn, "UPDATE customer SET otp_attempts = 5 WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpAttempts = 5 WHERE email = '$email' AND userType = 'Customer'");
 check('the attempt cap is enforced', !dcss_consume_otp($conn, 'customer', $email, $code));
 
 $cleanup();

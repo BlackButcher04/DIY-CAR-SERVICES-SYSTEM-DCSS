@@ -18,7 +18,7 @@
 
   // Re-verify ownership here: the bill is created from this car, so a stale or
   // tampered car_selected must not reach toyyibPay.
-  $stmt = mysqli_prepare($conn, "SELECT * FROM car WHERE carID = ? AND customerID = ?");
+  $stmt = mysqli_prepare($conn, "SELECT * FROM Vehicle WHERE vehicleID = ? AND customerID = ?");
   mysqli_stmt_bind_param($stmt, "ii", $_SESSION['car_selected'], $_SESSION['customerID']);
   mysqli_stmt_execute($stmt);
   $vehicle = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
@@ -29,16 +29,16 @@
     exit;
   }
 
-  $stmt = mysqli_prepare($conn, "SELECT * FROM services WHERE servicesID = ?");
-  mysqli_stmt_bind_param($stmt, "i", $_SESSION['service_selected']);
-  mysqli_stmt_execute($stmt);
-  $service = mysqli_fetch_array(mysqli_stmt_get_result($stmt));
-  mysqli_stmt_close($stmt);
-  if (!$service) {
-    $_SESSION['message_error'] = 'That service is no longer available. Pick another one.';
+  $selected = dcss_booking_load_services($conn, $_SESSION['service_selected'] ?? []);
+  if (!$selected['ok']) {
+    $_SESSION['message_error'] = $selected['message'];
     echo "<script>window.location.href='../booking_type.php';</script>";
     exit;
   }
+  $services = $selected['services'];
+  $service_names = implode(', ', array_column($services, 'service_name'));
+  $total_cents = $selected['totalCents'];
+  $pay_amount = $selected['amount'];
 
   // The slot is re-checked on the server: closed days, past dates, configured
   // slots and daily capacity are not the browser's decision.
@@ -62,25 +62,15 @@
     exit;
   }
 
-  $deposit_cents = (int) round((float) $service['deposit'] * 100);
-  if ($deposit_cents <= 0) {
-    $_SESSION['message_error'] = 'This service has no deposit set. Please contact the workshop.';
-    echo "<script>window.location.href='../booking_summary.php';</script>";
-    exit;
-  }
-  $pay_amount = number_format($deposit_cents / 100, 2, '.', '');
-
   // Reserve first, then bill. The reservation is atomic and the unique slot key
   // plus the day lock stop two customers from taking the same slot.
   $reserved = dcss_booking_reserve(
     $conn,
     $customize,
-    (int) $vehicle['carID'],
-    (int) $service['servicesID'],
-    (int) $_SESSION['customerID'],
+    (int) $vehicle['vehicleID'],
+    $selected['ids'],
     $date_selected,
-    $time_selected,
-    $pay_amount
+    $time_selected
   );
   if (!$reserved['ok']) {
     $_SESSION['message_error'] = $reserved['message'];
@@ -89,11 +79,13 @@
     exit;
   }
   $bookingID = (int) $reserved['bookingID'];
+  require_once __DIR__ . '/../../app/audit.php';
+  dcss_audit_session($conn, 'create', 'booking', $bookingID);
 
   $billcode = dcss_toyyib_create_bill($customize, [
     'billName'        => 'Deposit Payment',
-    'billDescription' => 'Deposit payment for Service ' . $service['service_name'],
-    'billAmount'      => $deposit_cents,
+    'billDescription' => 'Deposit payment for ' . $service_names,
+    'billAmount'      => $total_cents,
     'billTo'          => $customer_name,
     'billEmail'       => $customer_email,
     'billPhone'       => $customer_phone,

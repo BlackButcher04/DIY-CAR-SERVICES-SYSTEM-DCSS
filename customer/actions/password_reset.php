@@ -14,18 +14,18 @@
         $new_pass       =  mysqli_real_escape_string($conn,$_POST['new']);
         $confirm_pass   =  mysqli_real_escape_string($conn,$_POST['confirm']);
 
-        $findpass_sql   =  "SELECT pass FROM customer WHERE customerID  = '$id'";
+        $findpass_sql   =  "SELECT password FROM user WHERE userID = '$id' AND userType = 'Customer'";
         $findpass_query =  mysqli_query($conn,$findpass_sql);
         $findpass       =  mysqli_fetch_array($findpass_query);
-        $password       = $findpass['pass'];
+        $password       = $findpass['password'];
 
         if (password_verify($current_pass, $password)){
             if ($new_pass == $confirm_pass) {
                 $hashed_password = password_hash($new_pass, PASSWORD_DEFAULT);
                 # sql for update
-                $update_sql="UPDATE customer 
-                            SET     pass  = '$hashed_password'
-                            WHERE   customerID  = '$id'";
+                $update_sql="UPDATE user
+                            SET     password  = '$hashed_password'
+                            WHERE   userID  = '$id' AND userType = 'Customer'";
 
                 # verify the sql execution
                 if(mysqli_query($conn,$update_sql))

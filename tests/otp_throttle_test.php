@@ -40,16 +40,16 @@ echo "\nAdmin 2FA enforces expiry\n";
 
 // Use the admin account that actually exists — the address can be changed in
 // Account settings, and this test updates the row by email.
-$adminRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT email FROM admin ORDER BY adminID LIMIT 1'));
+$adminRow = mysqli_fetch_assoc(mysqli_query($conn, 'SELECT u.email FROM user u INNER JOIN admin a ON a.userID = u.userID ORDER BY u.userID LIMIT 1'));
 $email = (string) ($adminRow['email'] ?? '');
 if ($email === '') {
     fwrite(STDERR, "No admin row to run the OTP lifecycle against.\n");
     exit(1);
 }
-mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email' AND userType = 'Admin'");
 
 $code = dcss_issue_otp($conn, 'admin', $email);
-mysqli_query($conn, "UPDATE admin SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpExpiresAt = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email' AND userType = 'Admin'");
 check('an expired admin code is refused by the consumer', !dcss_consume_otp($conn, 'admin', $email, $code));
 
 $code = dcss_issue_otp($conn, 'admin', $email);
@@ -62,7 +62,7 @@ for ($i = 0; $i < 5; $i++) { dcss_consume_otp($conn, 'admin', $email, '000000');
 $code = dcss_issue_otp($conn, 'admin', $email); // must not clear the burn
 check('a re-issued code still hits the cap', !dcss_consume_otp($conn, 'admin', $email, $code));
 
-mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email' AND userType = 'Admin'");
 
 echo "\nA lapsed window restores the budget\n";
 
@@ -71,13 +71,13 @@ for ($i = 0; $i < 5; $i++) { dcss_consume_otp($conn, 'admin', $email, '000000');
 check('capped after five wrong guesses', !dcss_consume_otp($conn, 'admin', $email, $code));
 
 // Age the code past its window, as if the user came back tomorrow.
-mysqli_query($conn, "UPDATE admin SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpExpiresAt = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email' AND userType = 'Admin'");
 dcss_consume_otp($conn, 'admin', $email, $code); // one expired attempt
 
 $fresh = dcss_issue_otp($conn, 'admin', $email);
 check('after expiry the budget resets', dcss_consume_otp($conn, 'admin', $email, $fresh));
 
-mysqli_query($conn, "UPDATE admin SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email'");
+mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email' AND userType = 'Admin'");
 
 echo "\nCooldown expiry does not re-lock\n";
 
@@ -102,7 +102,7 @@ echo "\nOne message per live code\n";
 // A live code suppresses resends, capping inbox volume without denying anyone:
 // whoever asks during that window can already use the code they hold.
 $email2 = 'user123@gmail.com';
-mysqli_query($conn, "UPDATE customer SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email2'");
+mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email2' AND userType = 'Customer'");
 
 check('no live code before issuing', !dcss_otp_live($conn, 'customer', $email2));
 $code2 = dcss_issue_otp($conn, 'customer', $email2);
@@ -111,10 +111,10 @@ check('the live code still verifies', dcss_consume_otp($conn, 'customer', $email
 check('no live code once consumed', !dcss_otp_live($conn, 'customer', $email2));
 
 $code2 = dcss_issue_otp($conn, 'customer', $email2);
-mysqli_query($conn, "UPDATE customer SET otp_expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email2'");
+mysqli_query($conn, "UPDATE user SET otpExpiresAt = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE email = '$email2' AND userType = 'Customer'");
 check('an expired code no longer counts as live', !dcss_otp_live($conn, 'customer', $email2));
 
-mysqli_query($conn, "UPDATE customer SET otp = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE email = '$email2'");
+mysqli_query($conn, "UPDATE user SET otpCode = NULL, otpExpiresAt = NULL, otpAttempts = 0 WHERE email = '$email2' AND userType = 'Customer'");
 
 echo "\n" . ($failures === 0 ? "All checks passed.\n" : "$failures check(s) failed.\n");
 exit($failures === 0 ? 0 : 1);

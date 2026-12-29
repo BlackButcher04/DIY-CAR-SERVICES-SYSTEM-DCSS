@@ -3,7 +3,7 @@
 
     # Retrieve data of admin
     $adminID = $_SESSION['adminID'];
-    $admin_sql = "SELECT* FROM admin where adminID = '$adminID'";
+    $admin_sql = "SELECT * FROM user WHERE userID = '$adminID' AND userType IN ('Admin','Subadmin')";
     $admin_execute = mysqli_query($conn, $admin_sql);
     $admin = mysqli_fetch_array($admin_execute);
 ?>
@@ -21,20 +21,20 @@
         <form action="actions/account_update.php" method="post" class="card-body stack">
 <?= dcss_csrf_field() ?>
             <div class="row" style="gap:14px;margin-bottom:4px">
-                <span class="avatar-lg"><?= dcss_initials($admin['fname'], $admin['lname']) ?></span>
+                <span class="avatar-lg"><?= dcss_initials($admin['firstName'], $admin['lastName']) ?></span>
                 <div>
-                    <div class="strong" style="font-size:16px"><?= htmlspecialchars(trim($admin['fname'] . ' ' . $admin['lname'])) ?></div>
-                    <div class="small muted"><?= htmlspecialchars($admin['status']) ?></div>
+                    <div class="strong" style="font-size:16px"><?= htmlspecialchars(trim($admin['firstName'] . ' ' . $admin['lastName'])) ?></div>
+                    <div class="small muted">Administrator</div>
                 </div>
             </div>
             <div class="form-grid">
                 <div class="field">
                     <label for="fname">First name</label>
-                    <input id="fname" type="text" name="fname" value="<?= htmlspecialchars($admin['fname']) ?>">
+                    <input id="fname" type="text" name="fname" value="<?= htmlspecialchars($admin['firstName']) ?>">
                 </div>
                 <div class="field">
                     <label for="lname">Last name</label>
-                    <input id="lname" type="text" name="lname" value="<?= htmlspecialchars($admin['lname']) ?>">
+                    <input id="lname" type="text" name="lname" value="<?= htmlspecialchars($admin['lastName']) ?>">
                 </div>
                 <div class="field">
                     <label for="email">Email</label>
@@ -42,7 +42,7 @@
                 </div>
                 <div class="field">
                     <label for="phone">Phone number</label>
-                    <input id="phone" type="text" name="phone" value="<?= htmlspecialchars($admin['phone']) ?>">
+                    <input id="phone" type="text" name="phone" value="<?= htmlspecialchars($admin['phoneNo']) ?>">
                 </div>
             </div>
             <div class="row" style="justify-content:flex-end">

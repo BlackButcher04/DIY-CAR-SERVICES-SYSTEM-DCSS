@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../../app/security.php';
 dcss_session_start();
 include "../../app/connection.php";
+require_once __DIR__ . '/../../app/access.php';
 
 $fail = fn(string $msg) => die('<script>alert(' . json_encode($msg) . ');'
     . 'window.location.href="login.php";</script>');
@@ -23,6 +24,8 @@ if (empty($_SESSION['admin_reset_email'])) {
 }
 
 $email            = $_SESSION['admin_reset_email'];
+$resetStaff = dcss_staff_by_email($conn, $email);
+if (!dcss_staff_allowed($resetStaff)) { unset($_SESSION['admin_reset_email']); http_response_code(403); exit('Access denied.'); }
 $new_password     = $_POST['new_password'] ?? '';
 $confirm_password = $_POST['confirm_password'] ?? '';
 
@@ -34,8 +37,9 @@ if (strlen($new_password) < 8) {
 }
 
 $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-$stmt   = mysqli_prepare($conn, "UPDATE admin SET pass = ? WHERE email = ?");
-mysqli_stmt_bind_param($stmt, "ss", $hashed, $email);
+$stmt   = mysqli_prepare($conn, "UPDATE user SET password = ? WHERE userID = ? AND userType IN ('Admin','Subadmin')");
+$resetId = (int)$resetStaff['userID'];
+mysqli_stmt_bind_param($stmt, "si", $hashed, $resetId);
 $ok = mysqli_stmt_execute($stmt);
 mysqli_stmt_close($stmt);
 

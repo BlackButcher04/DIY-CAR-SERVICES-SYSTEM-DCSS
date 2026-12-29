@@ -102,17 +102,19 @@ $html = "
 $sql = "
     SELECT 
         booking.bookingID,
-        car.model,
-        car.brand,
-        car.mac_year,
-        car.plate_number, 
-        services.service_name, 
-        booking.booking_time, 
-        booking.booking_date, 
+        Vehicle.model,
+        Vehicle.brand,
+        Vehicle.mac_year,
+        Vehicle.plate_number,
+        (SELECT GROUP_CONCAT(s.service_name ORDER BY bs.servicesID SEPARATOR ', ')
+           FROM booking_service bs
+           INNER JOIN services s ON s.servicesID = bs.servicesID
+          WHERE bs.bookingID = booking.bookingID) AS service_name,
+        booking.booking_time,
+        booking.booking_date,
         booking.status
     FROM booking
-    INNER JOIN car ON booking.carID = car.carID
-    INNER JOIN services ON booking.servicesID = services.servicesID
+    INNER JOIN Vehicle ON booking.vehicleID = Vehicle.vehicleID
     WHERE booking.status = 'Available for Pickup'";
     
 $stmt = null;

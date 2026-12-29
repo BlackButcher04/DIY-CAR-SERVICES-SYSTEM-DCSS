@@ -26,7 +26,7 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
 
         // The reset form must prove it came from this verification.
         $_SESSION['reset_email'] = $email;
-        $stmt2 = mysqli_prepare($conn, "UPDATE customer SET otp = NULL WHERE email = ?");
+        $stmt2 = mysqli_prepare($conn, "UPDATE user SET otpCode = NULL WHERE email = ? AND userType = 'Customer'");
         mysqli_stmt_bind_param($stmt2, "s", $email);
 
         if (mysqli_stmt_execute($stmt2)) {
@@ -96,6 +96,6 @@ if (isset($_POST['email']) && isset($_POST['otp'])) {
         </script>");
 }
 
-mysqli_stmt_close($stmt);
+mysqli_stmt_close($stmt2);
 mysqli_close($conn);
 ?>

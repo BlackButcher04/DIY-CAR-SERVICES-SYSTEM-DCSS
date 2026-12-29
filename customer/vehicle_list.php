@@ -1,7 +1,7 @@
 <?php
     include('header.php');
     $id = (int) $_SESSION['customerID'];
-    $car_sql = "SELECT * FROM car WHERE customerID = $id";
+    $car_sql = "SELECT * FROM Vehicle WHERE customerID = $id";
     $car_execute = mysqli_query($conn, $car_sql);
     $count = mysqli_num_rows($car_execute);
 ?>
@@ -41,13 +41,13 @@
                     <div class="foot">
                         <form action="booking_type.php" method="post" class="grow">
                             <?= dcss_csrf_field() ?>
-                            <input type="hidden" name="id" value="<?= htmlspecialchars($car['carID']) ?>">
+                            <input type="hidden" name="id" value="<?= htmlspecialchars($car['vehicleID']) ?>">
                             <button class="btn btn-sm btn-brand btn-block" type="submit" name="book">Book service</button>
                         </form>
-                        <a class="btn btn-sm btn-soft" href="vehicle_update.php?id=<?= (int) $car['carID'] ?>" aria-label="Edit vehicle"><i data-lucide="pencil"></i></a>
+                        <a class="btn btn-sm btn-soft" href="vehicle_update.php?id=<?= (int) $car['vehicleID'] ?>" aria-label="Edit vehicle"><i data-lucide="pencil"></i></a>
                         <form method="POST" action="actions/vehicle_delete.php" onsubmit="return confirm('Delete this vehicle?')">
                             <?= dcss_csrf_field() ?>
-                            <input type="hidden" name="id" value="<?= (int) $car['carID'] ?>">
+                            <input type="hidden" name="id" value="<?= (int) $car['vehicleID'] ?>">
                             <button type="submit" class="btn btn-sm btn-danger" aria-label="Delete vehicle <?= htmlspecialchars($car['plate_number']) ?>"><i data-lucide="trash-2"></i></button>
                         </form>
                     </div>

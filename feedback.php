@@ -13,18 +13,20 @@
     if(isset($_POST['send']))
     {
         # grab dataPOST
-        $name     =  mysqli_real_escape_string($conn,$_POST['name']);
-        $email    =  mysqli_real_escape_string($conn,$_POST['email']);
-        $subject  =  mysqli_real_escape_string($conn,$_POST['subject']);
-        $comment  =  mysqli_real_escape_string($conn,$_POST['comment']);
-        date_default_timezone_set("Asia/Kuala_Lumpur");
-        $date     =  date("Y/m/d");
-        $time     =  date("h:i:sa");
+        $comment  =  trim((string) ($_POST['comment'] ?? ''));
+        $customerID = (isset($_SESSION['userType'], $_SESSION['userID'])
+            && $_SESSION['userType'] === 'Customer')
+            ? (int) $_SESSION['userID']
+            : null;
+        if ($comment === '') {
+            echo "<script>alert('Please enter a message.'); window.history.back();</script>";
+            mysqli_close($conn);
+            exit;
+        }
         # Save record feedback
-        $data_record = "INSERT INTO feedback (name, email, subject, comment, comment_date, comment_time)
-                        VALUES (?,?,?,?,?,?)";
+        $data_record = "INSERT INTO feedback (customerID, comment) VALUES (?, ?)";
         $stmt = mysqli_prepare($conn, $data_record);
-        mysqli_stmt_bind_param($stmt, "ssssss", $name, $email, $subject, $comment, $date, $time);
+        mysqli_stmt_bind_param($stmt, "is", $customerID, $comment);
         
 
         # verify the execution
@@ -46,6 +48,8 @@
                 </script>";
         }
     }
-    mysqli_stmt_close($stmt);
+    if (isset($stmt)) {
+        mysqli_stmt_close($stmt);
+    }
     mysqli_close($conn);
 ?>
